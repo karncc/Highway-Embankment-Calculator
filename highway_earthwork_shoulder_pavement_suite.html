@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบคำนวณปริมาตรงานดินทางหลวงและโครงสร้างชั้นทางฝังจม (Highway Earthwork & Pavement Suite)</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Prompt, Chakra Petch & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+            display: ['Chakra Petch', 'Prompt', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+    .heading-font { font-family: 'Chakra Petch', sans-serif; }
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    input[type=number] { -moz-appearance: textfield; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #090d16; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .svg-canvas { cursor: grab; }
+    .svg-canvas:active { cursor: grabbing; }
+
+    @media print {
+      body { background-color: #ffffff !important; color: #000000 !important; }
+      .no-print { display: none !important; }
+      .print-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; background: white !important; color: black !important; }
+    }
+  </style>
+</head>
+<body class="min-h-full flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40 shadow-xl">
+    <div class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 via-indigo-500 to-amber-500 p-0.5 shadow-lg shadow-sky-500/20 flex items-center justify-center">
+          <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+            <i data-lucide="layers" class="w-5 h-5 text-sky-400"></i>
+          </div>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold heading-font tracking-wide text-white flex items-center gap-2">
+            Highway Earthwork &amp; Embedded Pavement Suite
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-800 font-normal">DOH Embedded Standard</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">คำนวณงานดินตัด-ถม หักลบชั้นทางฝังจม ปรับลาดคันทาง (1:s) และชั้นโครงสร้างทางอิสระทุก Sta.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-2 no-print">
+        <button onclick="window.print()" class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium transition gap-1.5 shadow-sm">
+          <i data-lucide="printer" class="w-4 h-4 text-slate-400"></i>
+          <span class="hidden md:inline">พิมพ์รายงาน</span>
+        </button>
+        <button id="exportCsvBtn" onclick="exportCSV()" class="inline-flex items-center px-3 py-1.5 rounded-lg border border-sky-800 bg-sky-950 hover:bg-sky-900 text-xs text-sky-300 font-medium transition gap-1.5 shadow-sm">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden md:inline">ส่งออก BOQ (CSV)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- Presets Quick Bar -->
+  <div class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full no-print">
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="p-1 rounded-lg bg-indigo-950 text-indigo-400 border border-indigo-800/60">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+        </span>
+        <span class="text-xs font-semibold text-slate-200">พรีเซ็ตตัวอย่างโครงการ (Engineering Presets):</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="loadProjectPreset('variable_slopes')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> 1. ลาดถมต่างกันตามความสูงคันทาง (1:1.5 - 1:2.5)
+        </button>
+        <button type="button" onclick="loadProjectPreset('mountain_transition')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span> 2. ทางขยายผิวจราจร &amp; ขอบลาดตัดชัน (Mountain Pass)
+        </button>
+        <button type="button" onclick="loadProjectPreset('high_elevation')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span> 3. แนวทางพื้นที่สูงชัน (High Elevation Sta. ~120m)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-4 w-full flex-grow flex flex-col gap-5">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+      <!-- LEFT COLUMN: Station selector, Slopes per-sta, Pavement per-sta, Shoulder per-sta, Terrain (5 cols) -->
+      <div class="xl:col-span-5 flex flex-col gap-5">
+
+        <!-- 1. Station Alignment & Selector Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-indigo-950 text-indigo-400 border border-indigo-800 flex items-center justify-center text-xs font-bold font-mono">1</span>
+              <div>
+                <h2 class="text-sm font-bold text-white heading-font">รายการสถานี (Station Alignment)</h2>
+                <p class="text-[11px] text-slate-400">คลิกเลือกสถานีเพื่อปรับแก้ลาดถม/ตัด, โครงสร้างทาง และจุดสำรวจดินเดิม</p>
+              </div>
+            </div>
+            <button type="button" onclick="addNewStation()" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1 shadow">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่ม Sta.
+            </button>
+          </div>
+
+          <div class="overflow-x-auto custom-scrollbar max-h-[190px] border border-slate-800/80 rounded-xl bg-slate-950/40">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950 text-[10px] text-slate-400 font-mono uppercase sticky top-0 border-b border-slate-800 z-10">
+                <tr>
+                  <th class="py-2 px-2.5">สถานี</th>
+                  <th class="py-2 px-2 text-right">ระยะ (ม.)</th>
+                  <th class="py-2 px-2 text-right text-sky-400">DFL (ม.)</th>
+                  <th class="py-2 px-2 text-right">กว้างผิวทาง</th>
+                  <th class="py-2 px-2 text-center text-amber-400">ลาดถม L/R</th>
+                  <th class="py-2 px-2 text-center text-rose-400">ลาดตัด L/R</th>
+                  <th class="py-2 px-2 text-center w-8">ลบ</th>
+                </tr>
+              </thead>
+              <tbody id="stationTableBody" class="divide-y divide-slate-800/60 font-mono"></tbody>
+            </table>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span>กำลังแก้ไข: <strong id="currentStationBadgeText" class="text-sky-400 font-mono">Sta. 0+000</strong></span>
+            <span class="text-slate-500">* สลับเลือก Sta เพื่อตั้งค่าเรขาคณิตเฉพาะจุด</span>
+          </div>
+        </div>
+
+        <!-- 2. Station-Specific Side Slopes Card (Fill & Cut Slopes per Station) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-emerald-500 to-amber-500"></div>
+
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-800 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center text-xs font-bold font-mono">2</span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm font-bold text-white heading-font">ลาดคันทางเฉพาะสถานี (Side Slopes: 1:s)</h2>
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono" id="staSlopeIndicator">Sta. 0+000</span>
+                </div>
+                <p class="text-[11px] text-slate-400">กำหนดลาดถม (Fill) และลาดตัด (Cut) ด้านซ้าย-ขวาอิสระทุก Sta.</p>
+              </div>
+            </div>
+            <button type="button" onclick="copyCurrentSlopesToAll()" title="นำค่าลาดคันทางของสถานีนี้ไปใช้กับทุก Sta. ตลอดแนว" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i> ใช้ลาดนี้ทุก Sta.
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <!-- Fill Slopes -->
+            <div class="p-2.5 rounded-xl bg-amber-950/20 border border-amber-900/40">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-semibold text-amber-300 flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span> ลาดคันถม (Fill Slope 1:s)
+                </span>
+                <label class="text-[10px] text-slate-400 flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" id="linkFillSlopesCheckbox" checked onchange="toggleLinkFillSlopes(this.checked)" class="rounded text-amber-500 bg-slate-900 border-slate-700"> ซ้าย=ขวา
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">ถมซ้าย (1:s)</label>
+                  <div class="relative">
+                    <span class="absolute left-2 top-1.5 text-[11px] text-slate-500 font-mono">1:</span>
+                    <input type="number" id="staFillSlopeLeft" step="0.05" min="0.1" onchange="onSlopeInputChange('fillLeft', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 pl-6 text-white font-mono text-xs focus:border-amber-500 outline-none">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">ถมขวา (1:s)</label>
+                  <div class="relative">
+                    <span class="absolute left-2 top-1.5 text-[11px] text-slate-500 font-mono">1:</span>
+                    <input type="number" id="staFillSlopeRight" step="0.05" min="0.1" onchange="onSlopeInputChange('fillRight', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 pl-6 text-white font-mono text-xs focus:border-amber-500 outline-none">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cut Slopes -->
+            <div class="p-2.5 rounded-xl bg-rose-950/20 border border-rose-900/40">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-semibold text-rose-300 flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-rose-400"></span> ลาดคันตัด (Cut Slope 1:s)
+                </span>
+                <label class="text-[10px] text-slate-400 flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" id="linkCutSlopesCheckbox" checked onchange="toggleLinkCutSlopes(this.checked)" class="rounded text-rose-500 bg-slate-900 border-slate-700"> ซ้าย=ขวา
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">ตัดซ้าย (1:s)</label>
+                  <div class="relative">
+                    <span class="absolute left-2 top-1.5 text-[11px] text-slate-500 font-mono">1:</span>
+                    <input type="number" id="staCutSlopeLeft" step="0.05" min="0.1" onchange="onSlopeInputChange('cutLeft', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 pl-6 text-white font-mono text-xs focus:border-rose-500 outline-none">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">ตัดขวา (1:s)</label>
+                  <div class="relative">
+                    <span class="absolute left-2 top-1.5 text-[11px] text-slate-500 font-mono">1:</span>
+                    <input type="number" id="staCutSlopeRight" step="0.05" min="0.1" onchange="onSlopeInputChange('cutRight', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 pl-6 text-white font-mono text-xs focus:border-rose-500 outline-none">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- 3. Station-Specific Pavement Layers Manager -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-sky-500 to-indigo-500"></div>
+
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-sky-950 text-sky-400 border border-sky-800 flex items-center justify-center text-xs font-bold font-mono">3</span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm font-bold text-white heading-font">โครงสร้างชั้นทางเฉพาะสถานีนี้</h2>
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 font-mono" id="staLayerIndicator">Sta. 0+000</span>
+                </div>
+                <p class="text-[11px] text-slate-400">ปรับความกว้าง/ความหนาแยกอิสระในแต่ละ Sta. ได้</p>
+              </div>
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="copyCurrentStationPavementToAll()" title="นำรูปแบบชั้นทางของ Sta. นี้ไปใช้กับทุก Sta. ตลอดสายทาง" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition flex items-center gap-1">
+                <i data-lucide="copy" class="w-3 h-3"></i> ใช้กับทุก Sta.
+              </button>
+              <button type="button" onclick="addNewPavementLayerToCurrentStation()" class="text-[11px] px-2 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 transition flex items-center gap-1">
+                <i data-lucide="plus" class="w-3 h-3"></i> เพิ่มชั้น
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Layer List for Current Station -->
+          <div id="layersContainer" class="space-y-2.5 max-h-[210px] overflow-y-auto pr-1 custom-scrollbar"></div>
+
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-400">ความหนารวมชั้นโครงสร้างทางของ Sta. นี้:</span>
+            <span id="stationPaveThickText" class="font-mono font-bold text-sky-400">0.60 ม.</span>
+          </div>
+        </div>
+
+        <!-- 4. Station-Specific Shoulder Manager -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-amber-500 to-rose-500"></div>
+
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-800 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center text-xs font-bold font-mono">4</span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm font-bold text-white heading-font">กำหนดไหล่ทางเฉพาะสถานีนี้ (Shoulder)</h2>
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 font-mono" id="staShoulderIndicator">Sta. 0+000</span>
+                </div>
+                <p class="text-[11px] text-slate-400">วัสดุ, ความกว้างซ้าย-ขวา, และความหนาไหล่ทาง</p>
+              </div>
+            </div>
+            <button type="button" onclick="copyCurrentShoulderToAll()" title="นำการตั้งค่าไหล่ทางนี้ไปใช้กับทุก Sta." class="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i> ใช้ไหล่นี้ทุก Sta.
+            </button>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">วัสดุไหล่ทาง (Shoulder Material)</label>
+              <select id="staShoulderMaterialSelect" onchange="updateCurrentStationShoulder('materialKey', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-500">
+                <option value="earth">ดินคันทางเดิม (Earth Shoulder) - ไม่หักลดดินคันทาง</option>
+                <option value="asphalt">แอสฟัลต์คอนกรีต (Asphalt Concrete - AC)</option>
+                <option value="concrete">คอนกรีต คสล. ไหล่ทาง (Rigid Concrete Shoulder)</option>
+                <option value="crushed_rock">ไหล่ทางหินคลุก / กรวดคัด (Crushed Rock Shoulder)</option>
+                <option value="laterite">ไหล่ทางลูกรัง (Laterite Shoulder)</option>
+                <option value="paving_block">บล็อกปูถนน (Paving Block)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">กว้างไหล่ซ้าย (ม.)</label>
+                <input type="number" id="staShoulderWidthLeft" step="0.25" min="0" onchange="updateCurrentStationShoulder('widthLeft', parseFloat(this.value)||0)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs focus:border-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">กว้างไหล่ขวา (ม.)</label>
+                <input type="number" id="staShoulderWidthRight" step="0.25" min="0" onchange="updateCurrentStationShoulder('widthRight', parseFloat(this.value)||0)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs focus:border-amber-500 outline-none">
+              </div>
+              <div>
+                <div class="flex items-center justify-between">
+                  <label class="block text-[11px] text-amber-300 mb-1">หนาไหล่ (ม.)</label>
+                  <button type="button" onclick="syncShoulderThicknessWithCurrentStationTopPave()" class="text-[9px] text-sky-400 hover:underline">เท่าผิว คสล.</button>
+                </div>
+                <input type="number" id="staShoulderThickness" step="0.01" min="0.01" onchange="updateCurrentStationShoulder('thickness', parseFloat(this.value)||0.05)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-amber-300 font-mono text-xs focus:border-amber-500 outline-none">
+              </div>
+            </div>
+
+            <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">สถานะหักลดดินถม:</span>
+              <span id="staShoulderDeductStatus" class="font-semibold text-amber-400">หักลบวัสดุไหล่ทางออกจากดินถมคันทาง</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Irregular Terrain Editor -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-800 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center text-xs font-bold font-mono">5</span>
+              <div>
+                <h2 class="text-sm font-bold text-white heading-font">จุดสำรวจดินเดิม (Irregular Terrain Cross-Section)</h2>
+                <p class="text-[11px] text-slate-400">พิกัด Offset &amp; EGL แก้ไขสภาพดินเดิมไม่ราบเรียบ</p>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800" id="editingStaBadge">Sta. 0+000</span>
+          </div>
+
+          <div class="max-h-36 overflow-y-auto custom-scrollbar mb-2 border border-slate-800 rounded-lg">
+            <table class="w-full text-left text-xs font-mono">
+              <thead class="bg-slate-950 text-slate-400 text-[10px] border-b border-slate-800 sticky top-0">
+                <tr>
+                  <th class="py-1 px-2">Offset (ม.) [-L / +R]</th>
+                  <th class="py-1 px-2">ระดับดินเดิม EGL (ม.)</th>
+                  <th class="py-1 px-1 text-center w-8">ลบ</th>
+                </tr>
+              </thead>
+              <tbody id="terrainPointsBody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+          <button type="button" onclick="addTerrainPoint()" class="w-full py-1 text-xs border border-dashed border-slate-700 text-slate-400 hover:text-emerald-400 hover:border-emerald-500 rounded-lg transition flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดระดับดินเดิม
+          </button>
+        </div>
+
+      </div>
+
+
+      <!-- RIGHT COLUMN: 2D & 3D Visualizer, BOQ summary table (7 cols) -->
+      <div class="xl:col-span-7 flex flex-col gap-5">
+
+        <!-- Visualizer Card: 2D Cross Section & 3D Model -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+          <!-- View Navigation Bar -->
+          <div class="bg-slate-950 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+              <button id="viewTab2dBtn" onclick="switchVisualTab('2d')" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium transition shadow flex items-center gap-1.5">
+                <i data-lucide="layout" class="w-4 h-4"></i>
+                รูปตัดขวาง 2D (<span id="activeSectionBadge">Sta. 0+000</span>)
+              </button>
+              <button id="viewTab3dBtn" onclick="switchVisualTab('3d')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white font-medium transition flex items-center gap-1.5">
+                <i data-lucide="box" class="w-4 h-4"></i>
+                แบบจำลอง 3D ตลอดสายทาง
+              </button>
+            </div>
+
+            <!-- Controls 2D -->
+            <div id="controls2d" class="flex items-center gap-1.5">
+              <button onclick="zoom2D(1.2)" title="ซูมเข้า" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+              </button>
+              <button onclick="zoom2D(0.8)" title="ซูมออก" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                <i data-lucide="zoom-out" class="w-4 h-4"></i>
+              </button>
+              <button onclick="reset2DView()" class="px-2 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                Reset
+              </button>
+            </div>
+
+            <!-- Controls 3D with Elevation Camera Target Buttons -->
+            <div id="controls3d" class="hidden flex items-center gap-1.5">
+              <button onclick="focus3DStation()" title="ปรับมุมกล้องให้จับกึ่งกลางระดับความสูงของ Sta. ปัจจุบัน" class="px-2.5 py-1 text-xs rounded-lg bg-sky-950 text-sky-300 border border-sky-800 hover:bg-sky-900 transition flex items-center gap-1">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> โฟกัส Sta ปัจจุบัน
+              </button>
+              <button onclick="focus3DEntireCorridor()" title="ปรับมุมมองให้ครอบคลุมสายทางทั้งหมดและระดับความสูงเฉลี่ย" class="px-2.5 py-1 text-xs rounded-lg bg-indigo-950 text-indigo-300 border border-indigo-800 hover:bg-indigo-900 transition flex items-center gap-1">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> มุมมองรวมโครงการ
+              </button>
+              <button id="wireframeBtn" onclick="toggleWireframe3D()" class="px-2 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                Wireframe
+              </button>
+            </div>
+          </div>
+
+          <!-- 2D SVG Viewport -->
+          <div id="viewport2D" class="relative w-full h-[430px] bg-slate-950 overflow-hidden select-none">
+            <div class="absolute top-2 left-3 z-10 text-[10px] text-slate-400 bg-slate-900/85 backdrop-blur px-2.5 py-1 rounded border border-slate-800 pointer-events-none">
+              🔍 เลื่อนเมาส์เพื่อ Zoom | คลิกค้างลากเพื่อ Pan หน้าตัด
+            </div>
+
+            <svg id="crossSectionSvg" class="w-full h-full svg-canvas" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <pattern id="patConcrete" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <rect width="10" height="10" fill="#94a3b8"/>
+                  <circle cx="3" cy="3" r="1" fill="#334155"/>
+                  <circle cx="7" cy="7" r="1.2" fill="#475569"/>
+                </pattern>
+                <pattern id="patAsphalt" width="8" height="8" patternUnits="userSpaceOnUse">
+                  <rect width="8" height="8" fill="#334155"/>
+                  <line x1="0" y1="0" x2="8" y2="8" stroke="#1e293b" stroke-width="1.2"/>
+                </pattern>
+                <pattern id="patSand" width="6" height="6" patternUnits="userSpaceOnUse">
+                  <rect width="6" height="6" fill="#fef08a"/>
+                  <circle cx="2" cy="2" r="0.7" fill="#ca8a04"/>
+                  <circle cx="5" cy="4" r="0.7" fill="#a16207"/>
+                </pattern>
+                <pattern id="patCrushed" width="12" height="12" patternUnits="userSpaceOnUse">
+                  <rect width="12" height="12" fill="#cbd5e1"/>
+                  <polygon points="2,2 5,1 4,5" fill="#475569"/>
+                  <polygon points="8,8 11,7 9,11" fill="#334155"/>
+                </pattern>
+                <pattern id="patLaterite" width="8" height="8" patternUnits="userSpaceOnUse">
+                  <rect width="8" height="8" fill="#fed7aa"/>
+                  <circle cx="4" cy="4" r="1.2" fill="#ea580c"/>
+                </pattern>
+                <pattern id="patBlock" width="10" height="6" patternUnits="userSpaceOnUse">
+                  <rect width="10" height="6" fill="#fb923c"/>
+                  <line x1="0" y1="0" x2="10" y2="0" stroke="#9a3412" stroke-width="1"/>
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="#9a3412" stroke-width="1"/>
+                </pattern>
+                <pattern id="patFill" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                  <rect width="10" height="10" fill="#fef3c7"/>
+                  <line x1="0" y1="0" x2="0" y2="10" stroke="#d97706" stroke-width="1.2" />
+                </pattern>
+                <pattern id="patCut" width="10" height="10" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+                  <rect width="10" height="10" fill="#fee2e2"/>
+                  <line x1="0" y1="0" x2="0" y2="10" stroke="#dc2626" stroke-width="1.2" />
+                </pattern>
+                <marker id="arrowSky" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8"/>
+                </marker>
+                <marker id="arrowAmber" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#f59e0b"/>
+                </marker>
+              </defs>
+              <g id="svgViewport"></g>
+            </svg>
+
+            <!-- Legend Overlay -->
+            <div id="sectionLegend" class="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-center gap-2.5 pointer-events-none text-[11px] bg-slate-900/90 py-1.5 px-3 rounded-xl border border-slate-800"></div>
+          </div>
+
+          <!-- 3D Three.js Viewport -->
+          <div id="viewport3D" class="relative w-full h-[430px] bg-slate-950 hidden overflow-hidden">
+            <div id="threeContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+            <!-- Dynamic 3D elevation status tag -->
+            <div class="absolute top-2 left-3 text-[10px] text-slate-300 bg-slate-900/85 backdrop-blur px-2.5 py-1.5 rounded-md border border-slate-800 pointer-events-none flex flex-col gap-0.5">
+              <div>🖱️ คลิกซ้ายหมุนรอบทิศ 360° | คลิกขวาแพน | สกอร์เมาส์ซูม</div>
+              <div class="text-sky-400 font-mono" id="threeElevationReadout">Elevation Center: Y = 102.50 m</div>
+            </div>
+          </div>
+
+          <!-- Instant Statistics Bar -->
+          <div class="p-3 bg-slate-950 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+            <div class="p-2 bg-slate-900 rounded-lg border border-slate-800">
+              <span class="text-slate-400 block text-[10px]">พท. คันทางรวม (Gross)</span>
+              <span id="statGrossArea" class="font-mono font-bold text-slate-200 text-sm">0.00 ตร.ม.</span>
+            </div>
+            <div class="p-2 bg-indigo-950/40 rounded-lg border border-indigo-900/50">
+              <span class="text-indigo-300 block text-[10px]">หักชั้นทาง + ไหล่ทาง</span>
+              <span id="statDeductArea" class="font-mono font-bold text-indigo-400 text-sm">-0.00 ตร.ม.</span>
+            </div>
+            <div class="p-2 bg-amber-950/40 rounded-lg border border-amber-900/50">
+              <span class="text-amber-300 block text-[10px]">พท. ดินถมสุทธิ (Net Fill)</span>
+              <span id="statNetFillArea" class="font-mono font-bold text-amber-400 text-sm">0.00 ตร.ม.</span>
+            </div>
+            <div class="p-2 bg-rose-950/40 rounded-lg border border-rose-900/50">
+              <span class="text-rose-300 block text-[10px]">พท. ดินขุดตัด (Cut Area)</span>
+              <span id="statCutArea" class="font-mono font-bold text-rose-400 text-sm">0.00 ตร.ม.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOQ & Quantity Calculation Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-white heading-font flex items-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4 text-emerald-400"></i>
+                สรุปปริมาตรงานดินและวัสดุโครงสร้างทาง (Bill of Quantities - BOQ)
+              </h3>
+              <p class="text-[11px] text-slate-400">คำนวณตามวิธี Average End Area Method โดยหักลบโครงสร้างทางและไหล่ทางเฉพาะแต่ละ Sta.</p>
+            </div>
+          </div>
+
+          <!-- Total Metrics Ribbon -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="p-2.5 bg-rose-950/20 border border-rose-900/50 rounded-xl">
+              <span class="text-[10px] text-rose-400 block font-mono">ดินตัดรวม (Cut Volume)</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="metricCutVol" class="text-lg font-bold text-rose-300 font-mono">0.00</span>
+                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
+              </div>
+            </div>
+            <div class="p-2.5 bg-amber-950/20 border border-amber-900/50 rounded-xl">
+              <span class="text-[10px] text-amber-400 block font-mono">ดินถมสุทธิแน่น (Net Fill)</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="metricFillVol" class="text-lg font-bold text-amber-300 font-mono">0.00</span>
+                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
+              </div>
+            </div>
+            <div class="p-2.5 bg-sky-950/20 border border-sky-900/50 rounded-xl">
+              <span class="text-[10px] text-sky-400 block font-mono">ปริมาตรไหล่ทางรวม</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="metricShoulderVol" class="text-lg font-bold text-sky-300 font-mono">0.00</span>
+                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
+              </div>
+            </div>
+            <div class="p-2.5 bg-slate-950/60 border border-slate-800 rounded-xl">
+              <span class="text-[10px] text-emerald-400 block font-mono">รถบรรทุก 10 ล้อ (ดินถมหลวม)</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="metricTrucks" class="text-lg font-bold text-emerald-300 font-mono">0</span>
+                <span class="text-[10px] text-slate-400">เที่ยว</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Station-by-Station Table -->
+          <div class="overflow-x-auto custom-scrollbar border border-slate-800 rounded-xl">
+            <table class="w-full text-left text-xs text-slate-300 font-mono" id="boqTable">
+              <thead class="bg-slate-950 text-[10px] text-slate-400 border-b border-slate-800 uppercase">
+                <tr>
+                  <th class="py-2.5 px-3">ช่วงสถานี</th>
+                  <th class="py-2.5 px-2 text-right">ระยะ L (ม.)</th>
+                  <th class="py-2.5 px-2 text-right text-rose-400">ดินตัด (ลบ.ม.)</th>
+                  <th class="py-2.5 px-2 text-right text-amber-400">ดินถมสุทธิ (ลบ.ม.)</th>
+                  <th class="py-2.5 px-2 text-right text-sky-400">วัสดุไหล่ทาง (ลบ.ม.)</th>
+                  <th class="py-2.5 px-2 text-right text-amber-300">ถมหลวม (+20%)</th>
+                  <th class="py-2.5 px-3 text-right">10 ล้อ (เที่ยว)</th>
+                </tr>
+              </thead>
+              <tbody id="boqTableBody" class="divide-y divide-slate-800/60 bg-slate-900/40"></tbody>
+              <tfoot class="bg-slate-950 font-semibold text-slate-200 border-t border-slate-700 text-xs">
+                <tr>
+                  <td class="py-2.5 px-3 font-bold font-sans" colspan="2">รวมทั้งสิ้นตลอดสายทาง</td>
+                  <td id="tfootCutTotal" class="py-2.5 px-2 text-right font-mono text-rose-400 font-bold">-</td>
+                  <td id="tfootFillTotal" class="py-2.5 px-2 text-right font-mono text-amber-400 font-bold">-</td>
+                  <td id="tfootShoulderTotal" class="py-2.5 px-2 text-right font-mono text-sky-400 font-bold">-</td>
+                  <td id="tfootLooseTotal" class="py-2.5 px-2 text-right font-mono text-amber-300 font-bold">-</td>
+                  <td id="tfootTrucksTotal" class="py-2.5 px-3 text-right font-mono text-emerald-300 font-bold">-</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <!-- Materials Breakdown Cards -->
+          <div>
+            <h4 class="text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              สรุปปริมาณวัสดุโครงสร้างชั้นทางและไหล่ทางรวม (Material Volumes)
+            </h4>
+            <div id="materialsBreakdownCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. DATA MODELS & GLOBAL STATE
+    // -------------------------------------------------------------------------
+    const SHOULDER_MATERIALS = {
+      earth: {
+        name: 'ดินคันทางเดิม (Earth Shoulder)',
+        color: '#d97706',
+        threeColor: 0xd97706,
+        pattern: 'patFill',
+        isDeducted: false,
+        shrinkage: 1.20
+      },
+      asphalt: {
+        name: 'แอสฟัลต์คอนกรีต (Asphalt Concrete - AC)',
+        color: '#334155',
+        threeColor: 0x1e293b,
+        pattern: 'patAsphalt',
+        isDeducted: true,
+        shrinkage: 1.10
+      },
+      concrete: {
+        name: 'คอนกรีต คสล. ไหล่ทาง (Concrete Shoulder)',
+        color: '#94a3b8',
+        threeColor: 0x94a3b8,
+        pattern: 'patConcrete',
+        isDeducted: true,
+        shrinkage: 1.05
+      },
+      crushed_rock: {
+        name: 'ไหล่ทางหินคลุก (Crushed Rock Shoulder)',
+        color: '#64748b',
+        threeColor: 0x64748b,
+        pattern: 'patCrushed',
+        isDeducted: true,
+        shrinkage: 1.25
+      },
+      laterite: {
+        name: 'ไหล่ทางลูกรัง (Laterite Shoulder)',
+        color: '#ea580c',
+        threeColor: 0xc2410c,
+        pattern: 'patLaterite',
+        isDeducted: true,
+        shrinkage: 1.30
+      },
+      paving_block: {
+        name: 'บล็อกปูถนน (Paving Block Shoulder)',
+        color: '#fb923c',
+        threeColor: 0xea580c,
+        pattern: 'patBlock',
+        isDeducted: true,
+        shrinkage: 1.05
+      }
+    };
+
+    const PAVEMENT_TYPES = {
+      concrete: { name: 'ผิวทางคอนกรีต คสล.', color: '#94a3b8', threeColor: 0x94a3b8, pattern: 'patConcrete', shrink: 1.05 },
+      sand: { name: 'ทรายหยาบรองใต้แผ่น', color: '#fef08a', threeColor: 0xfef08a, pattern: 'patSand', shrink: 1.20 },
+      crushed_rock: { name: 'หินคลุกพื้นทาง (Base)', color: '#cbd5e1', threeColor: 0x64748b, pattern: 'patCrushed', shrink: 1.25 },
+      laterite: { name: 'ลูกรังรองพื้นทาง (Subbase)', color: '#fed7aa', threeColor: 0xc2410c, pattern: 'patLaterite', shrink: 1.30 }
+    };
+
+    function getDefaultPavementLayers(carriagewayWidth = 7.00) {
+      return [
+        { id: 'lay_1_' + Math.random().toString(36).substr(2, 5), type: 'concrete', name: 'ผิวจราจร คสล. (PCCP)', width: carriagewayWidth, thickness: 0.20, shrinkage: 1.05, enabled: true },
+        { id: 'lay_2_' + Math.random().toString(36).substr(2, 5), type: 'sand', name: 'ทรายหยาบรองใต้แผ่น', width: carriagewayWidth, thickness: 0.05, shrinkage: 1.20, enabled: true },
+        { id: 'lay_3_' + Math.random().toString(36).substr(2, 5), type: 'crushed_rock', name: 'หินคลุกพื้นทาง', width: carriagewayWidth + 0.50, thickness: 0.15, shrinkage: 1.25, enabled: true },
+        { id: 'lay_4_' + Math.random().toString(36).substr(2, 5), type: 'laterite', name: 'ลูกรังรองพื้นทาง', width: carriagewayWidth + 1.00, thickness: 0.20, shrinkage: 1.30, enabled: true }
+      ];
+    }
+
+    function getDefaultShoulder() {
+      return {
+        materialKey: 'asphalt',
+        widthLeft: 1.50,
+        widthRight: 1.50,
+        thickness: 0.20
+      };
+    }
+
+    // Stations Array - Each station holds its own independent pavementLayers, shoulder, and slopes
+    let stations = [
+      {
+        id: 'st_0', sta: '0+000', chainage: 0, dfl: 102.50, carriagewayWidth: 7.00,
+        sideSlopeFillLeft: 2.0, sideSlopeFillRight: 2.0,
+        sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+        shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+        pavementLayers: getDefaultPavementLayers(7.00),
+        terrain: [
+          { offset: -16, elev: 100.2 }, { offset: -8, elev: 100.5 }, { offset: 0, elev: 100.8 }, { offset: 8, elev: 100.6 }, { offset: 16, elev: 100.1 }
+        ]
+      },
+      {
+        id: 'st_1', sta: '0+025', chainage: 25, dfl: 102.75, carriagewayWidth: 7.50,
+        sideSlopeFillLeft: 1.75, sideSlopeFillRight: 1.75,
+        sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+        shoulder: { materialKey: 'asphalt', widthLeft: 1.75, widthRight: 1.75, thickness: 0.20 },
+        pavementLayers: [
+          { id: 'lay_1_st1', type: 'concrete', name: 'ผิวจราจร คสล. (PCCP)', width: 7.50, thickness: 0.20, shrinkage: 1.05, enabled: true },
+          { id: 'lay_2_st1', type: 'sand', name: 'ทรายหยาบรองใต้แผ่น', width: 7.50, thickness: 0.05, shrinkage: 1.20, enabled: true },
+          { id: 'lay_3_st1', type: 'crushed_rock', name: 'หินคลุกพื้นทาง', width: 8.00, thickness: 0.15, shrinkage: 1.25, enabled: true },
+          { id: 'lay_4_st1', type: 'laterite', name: 'ลูกรังรองพื้นทาง', width: 8.50, thickness: 0.20, shrinkage: 1.30, enabled: true }
+        ],
+        terrain: [
+          { offset: -16, elev: 101.0 }, { offset: -8, elev: 101.3 }, { offset: 0, elev: 101.6 }, { offset: 8, elev: 101.4 }, { offset: 16, elev: 100.9 }
+        ]
+      },
+      {
+        id: 'st_2', sta: '0+050', chainage: 50, dfl: 103.00, carriagewayWidth: 8.00,
+        sideSlopeFillLeft: 1.5, sideSlopeFillRight: 1.5,
+        sideSlopeCutLeft: 1.0, sideSlopeCutRight: 1.0,
+        shoulder: { materialKey: 'concrete', widthLeft: 2.00, widthRight: 2.00, thickness: 0.22 },
+        pavementLayers: [
+          { id: 'lay_1_st2', type: 'concrete', name: 'ผิวจราจร คสล. (PCCP)', width: 8.00, thickness: 0.22, shrinkage: 1.05, enabled: true },
+          { id: 'lay_2_st2', type: 'sand', name: 'ทรายหยาบรองใต้แผ่น', width: 8.00, thickness: 0.05, shrinkage: 1.20, enabled: true },
+          { id: 'lay_3_st2', type: 'crushed_rock', name: 'หินคลุกพื้นทาง', width: 8.50, thickness: 0.18, shrinkage: 1.25, enabled: true },
+          { id: 'lay_4_st2', type: 'laterite', name: 'ลูกรังรองพื้นทาง', width: 9.00, thickness: 0.20, shrinkage: 1.30, enabled: true }
+        ],
+        terrain: [
+          { offset: -16, elev: 103.5 }, { offset: -7, elev: 104.1 }, { offset: 0, elev: 104.3 }, { offset: 7, elev: 103.9 }, { offset: 16, elev: 103.2 }
+        ]
+      },
+      {
+        id: 'st_3', sta: '0+075', chainage: 75, dfl: 103.25, carriagewayWidth: 7.00,
+        sideSlopeFillLeft: 2.0, sideSlopeFillRight: 2.0,
+        sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+        shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+        pavementLayers: getDefaultPavementLayers(7.00),
+        terrain: [
+          { offset: -16, elev: 101.8 }, { offset: -8, elev: 102.1 }, { offset: 0, elev: 102.3 }, { offset: 8, elev: 102.0 }, { offset: 16, elev: 101.4 }
+        ]
+      }
+    ];
+
+    let currentStationIndex = 0;
+    let activeTab = '2d';
+
+    // 2D Pan & Zoom state
+    let svgState = { zoom: 1.0, panX: 0, panY: 0, isDragging: false, startX: 0, startY: 0 };
+
+    // 3D Three.js objects
+    let scene3D, camera3D, renderer3D, controls3D, corridorGroup;
+    let isWireframe = false;
+
+    // Helper functions for station-specific geometry
+    function getCurrentStation() {
+      return stations[currentStationIndex] || stations[0];
+    }
+
+    function getStationTotalPaveThickness(st) {
+      if (!st || !st.pavementLayers) return 0;
+      return st.pavementLayers.filter(l => l.enabled).reduce((sum, l) => sum + l.thickness, 0);
+    }
+
+    function getTerrainElevAt(terrain, offset) {
+      const sorted = [...terrain].sort((a,b) => a.offset - b.offset);
+      if (offset <= sorted[0].offset) return sorted[0].elev;
+      if (offset >= sorted[sorted.length - 1].offset) return sorted[sorted.length - 1].elev;
+      for (let i = 0; i < sorted.length - 1; i++) {
+        if (offset >= sorted[i].offset && offset <= sorted[i+1].offset) {
+          const t = (offset - sorted[i].offset) / (sorted[i+1].offset - sorted[i].offset);
+          return sorted[i].elev + t * (sorted[i+1].elev - sorted[i].elev);
+        }
+      }
+      return sorted[0].elev;
+    }
+
+    function findCatchPoint(st, isRight) {
+      const sign = isRight ? 1 : -1;
+      const sh = st.shoulder || getDefaultShoulder();
+      const totalRoadWidth = st.carriagewayWidth + (sh.widthLeft || 0) + (sh.widthRight || 0);
+      const hw = totalRoadWidth / 2.0;
+
+      // Select specific slopes for Left or Right
+      const sFill = isRight ? (st.sideSlopeFillRight ?? 2.0) : (st.sideSlopeFillLeft ?? 2.0);
+      const sCut = isRight ? (st.sideSlopeCutRight ?? 1.5) : (st.sideSlopeCutLeft ?? 1.5);
+
+      for (let d = 0; d <= 45; d += 0.05) {
+        const curOffset = sign * (hw + d);
+        const terrElev = getTerrainElevAt(st.terrain, curOffset);
+        const isCut = terrElev > st.dfl;
+        const slope = isCut ? sCut : sFill;
+        const roadElev = isCut ? (st.dfl + d / slope) : (st.dfl - d / slope);
+
+        if (isCut && roadElev >= terrElev) {
+          return { offset: curOffset, elev: terrElev, isCut: true };
+        }
+        if (!isCut && roadElev <= terrElev) {
+          return { offset: curOffset, elev: terrElev, isCut: false };
+        }
+      }
+      return { offset: sign * (hw + 15), elev: getTerrainElevAt(st.terrain, sign * (hw + 15)), isCut: false };
+    }
+
+    function computeStationSection(st) {
+      const leftCatch = findCatchPoint(st, false);
+      const rightCatch = findCatchPoint(st, true);
+      const sh = st.shoulder || getDefaultShoulder();
+
+      const wCarriage = st.carriagewayWidth;
+      const wShLeft = sh.widthLeft || 0;
+      const wShRight = sh.widthRight || 0;
+      const totalRoadWidth = wCarriage + wShLeft + wShRight;
+      const hwTotal = totalRoadWidth / 2.0;
+
+      // 1. Gross Embankment / Cut Area from catch to catch
+      let grossFillArea = 0;
+      let cutArea = 0;
+
+      const evalPoints = Array.from(new Set([
+        leftCatch.offset, -hwTotal, ...st.terrain.map(p => p.offset), hwTotal, rightCatch.offset
+      ])).filter(x => x >= leftCatch.offset && x <= rightCatch.offset).sort((a,b) => a - b);
+
+      for (let i = 0; i < evalPoints.length - 1; i++) {
+        const x1 = evalPoints[i];
+        const x2 = evalPoints[i+1];
+        const dx = x2 - x1;
+        if (dx <= 0.001) continue;
+
+        const midX = (x1 + x2) / 2;
+        const egl = getTerrainElevAt(st.terrain, midX);
+
+        let topRoadY = st.dfl;
+        if (midX < -hwTotal) {
+          const t = (-hwTotal - midX) / (-hwTotal - leftCatch.offset);
+          topRoadY = st.dfl + t * (leftCatch.elev - st.dfl);
+        } else if (midX > hwTotal) {
+          const t = (midX - hwTotal) / (rightCatch.offset - hwTotal);
+          topRoadY = st.dfl + t * (rightCatch.elev - st.dfl);
+        }
+
+        const diff = topRoadY - egl;
+        if (diff > 0) {
+          grossFillArea += diff * dx;
+        } else {
+          cutArea += Math.abs(diff) * dx;
+        }
+      }
+
+      // 2. Carriageway Pavement Embedded Area (Unique per Station)
+      const activeLayers = (st.pavementLayers || []).filter(l => l.enabled);
+      let carriagewayPaveArea = 0;
+      activeLayers.forEach(l => {
+        carriagewayPaveArea += l.width * l.thickness;
+      });
+
+      // 3. Shoulder Embedded Area (Unique per Station)
+      const shMat = SHOULDER_MATERIALS[sh.materialKey] || SHOULDER_MATERIALS.earth;
+      const shoulderArea = (wShLeft + wShRight) * (sh.thickness || 0.20);
+      const shoulderDeductionArea = shMat.isDeducted ? shoulderArea : 0;
+
+      // 4. Net Embankment Fill Area
+      const totalDeduction = carriagewayPaveArea + shoulderDeductionArea;
+      let netFillArea = Math.max(0, grossFillArea - totalDeduction);
+
+      if (grossFillArea < totalDeduction) {
+        cutArea += (totalDeduction - grossFillArea);
+      }
+
+      return {
+        leftCatch,
+        rightCatch,
+        totalRoadWidth,
+        grossFillArea,
+        carriagewayPaveArea,
+        shoulderArea,
+        shoulderDeductionArea,
+        totalDeduction,
+        netFillArea,
+        cutArea,
+        activeLayers,
+        shoulder: sh
+      };
+    }
+
+    function calculateCorridorQuantities() {
+      const stationSections = stations.map(st => computeStationSection(st));
+      const intervals = [];
+
+      let totalCut = 0;
+      let totalNetFill = 0;
+      let totalShoulderVol = 0;
+
+      for (let i = 0; i < stations.length - 1; i++) {
+        const s1 = stations[i];
+        const s2 = stations[i+1];
+        const L = Math.abs(s2.chainage - s1.chainage);
+
+        const sec1 = stationSections[i];
+        const sec2 = stationSections[i+1];
+
+        const avgCut = (sec1.cutArea + sec2.cutArea) / 2.0;
+        const avgFill = (sec1.netFillArea + sec2.netFillArea) / 2.0;
+        const avgShoulderArea = (sec1.shoulderArea + sec2.shoulderArea) / 2.0;
+
+        const cutVol = avgCut * L;
+        const fillVol = avgFill * L;
+        const shoulderVol = avgShoulderArea * L;
+        const looseFill = fillVol * 1.20;
+        const trucks = Math.ceil(looseFill / 10.0);
+
+        totalCut += cutVol;
+        totalNetFill += fillVol;
+        totalShoulderVol += shoulderVol;
+
+        intervals.push({
+          from: s1.sta,
+          to: s2.sta,
+          L,
+          avgCut,
+          cutVol,
+          avgFill,
+          fillVol,
+          shoulderVol,
+          looseFill,
+          trucks
+        });
+      }
+
+      const totalLen = stations.length > 1 ? (stations[stations.length - 1].chainage - stations[0].chainage) : 0;
+      
+      const layerVolumeMap = {};
+      for (let i = 0; i < stations.length - 1; i++) {
+        const s1 = stations[i];
+        const s2 = stations[i+1];
+        const L = Math.abs(s2.chainage - s1.chainage);
+
+        (s1.pavementLayers || []).filter(l => l.enabled).forEach(l1 => {
+          const l2 = (s2.pavementLayers || []).find(x => x.type === l1.type && x.enabled) || l1;
+          const a1 = l1.width * l1.thickness;
+          const a2 = l2.width * l2.thickness;
+          const v = ((a1 + a2) / 2.0) * L;
+
+          if (!layerVolumeMap[l1.type]) {
+            layerVolumeMap[l1.type] = {
+              name: l1.name,
+              type: l1.type,
+              vol: 0,
+              shrink: l1.shrinkage || 1.05
+            };
+          }
+          layerVolumeMap[l1.type].vol += v;
+        });
+      }
+
+      const layersSummary = Object.values(layerVolumeMap).map(l => ({
+        ...l,
+        loose: l.vol * l.shrink
+      }));
+
+      return {
+        stationSections,
+        intervals,
+        totalCut,
+        totalNetFill,
+        totalShoulderVol,
+        totalLooseFill: totalNetFill * 1.20,
+        totalTrucks: Math.ceil((totalNetFill * 1.20) / 10.0),
+        layersSummary,
+        totalLength: totalLen
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. 2D INTERACTIVE SVG CROSS-SECTION WITH EMBEDDED LAYERS
+    // -------------------------------------------------------------------------
+    function renderCrossSectionSVG(calcData) {
+      if (!calcData) calcData = calculateCorridorQuantities();
+      const st = getCurrentStation();
+      const sec = calcData.stationSections[currentStationIndex];
+      const svg = document.getElementById('crossSectionSvg');
+      const viewport = document.getElementById('svgViewport');
+      viewport.innerHTML = '';
+
+      const wSvg = svg.clientWidth || 700;
+      const hSvg = svg.clientHeight || 430;
+
+      const scale = 14 * svgState.zoom;
+      const cx = wSvg / 2 + svgState.panX;
+      const cy = hSvg / 2 + svgState.panY;
+
+      function toScreen(x, y) {
+        return { 
+          sx: cx + x * scale, 
+          sy: cy - (y - st.dfl) * scale 
+        };
+      }
+
+      // 1. Grid Lines
+      for (let x = -40; x <= 40; x += 5) {
+        const p1 = toScreen(x, st.dfl - 10);
+        const p2 = toScreen(x, st.dfl + 10);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', p1.sx); line.setAttribute('y1', p1.sy);
+        line.setAttribute('x2', p2.sx); line.setAttribute('y2', p2.sy);
+        line.setAttribute('stroke', '#1e293b'); line.setAttribute('stroke-width', '0.6');
+        viewport.appendChild(line);
+      }
+
+      // 2. Gross Embankment Fill Polygon
+      const sh = st.shoulder || getDefaultShoulder();
+      const wShL = sh.widthLeft || 0;
+      const wShR = sh.widthRight || 0;
+      const wCar = st.carriagewayWidth;
+      const hwTotal = sec.totalRoadWidth / 2.0;
+
+      const fillPoly = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      let fillD = `M ${toScreen(sec.leftCatch.offset, sec.leftCatch.elev).sx} ${toScreen(sec.leftCatch.offset, sec.leftCatch.elev).sy} `;
+      fillD += `L ${toScreen(-hwTotal, st.dfl).sx} ${toScreen(-hwTotal, st.dfl).sy} `;
+      fillD += `L ${toScreen(hwTotal, st.dfl).sx} ${toScreen(hwTotal, st.dfl).sy} `;
+      fillD += `L ${toScreen(sec.rightCatch.offset, sec.rightCatch.elev).sx} ${toScreen(sec.rightCatch.offset, sec.rightCatch.elev).sy} `;
+
+      const sortedTerrain = [...st.terrain].filter(p => p.offset >= sec.leftCatch.offset && p.offset <= sec.rightCatch.offset).reverse();
+      sortedTerrain.forEach(p => {
+        const pt = toScreen(p.offset, p.elev);
+        fillD += `L ${pt.sx} ${pt.sy} `;
+      });
+      fillD += 'Z';
+
+      fillPoly.setAttribute('d', fillD);
+      fillPoly.setAttribute('fill', 'url(#patFill)');
+      fillPoly.setAttribute('stroke', '#d97706');
+      fillPoly.setAttribute('stroke-width', '1.5');
+      viewport.appendChild(fillPoly);
+
+      // 3. Embedded Pavement Layers
+      let curTop = st.dfl;
+      sec.activeLayers.forEach(l => {
+        const curBot = curTop - l.thickness;
+        const hwL = l.width / 2.0;
+
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        poly.setAttribute('points', `
+          ${toScreen(-hwL, curTop).sx},${toScreen(-hwL, curTop).sy}
+          ${toScreen(hwL, curTop).sx},${toScreen(hwL, curTop).sy}
+          ${toScreen(hwL, curBot).sx},${toScreen(hwL, curBot).sy}
+          ${toScreen(-hwL, curBot).sx},${toScreen(-hwL, curBot).sy}
+        `);
+        const pat = PAVEMENT_TYPES[l.type]?.pattern || 'patConcrete';
+        poly.setAttribute('fill', `url(#${pat})`);
+        poly.setAttribute('stroke', '#0f172a');
+        poly.setAttribute('stroke-width', '1.2');
+        viewport.appendChild(poly);
+
+        curTop = curBot;
+      });
+
+      // 4. Embedded Shoulder Blocks
+      const shMat = SHOULDER_MATERIALS[sh.materialKey] || SHOULDER_MATERIALS.earth;
+      const shTop = st.dfl;
+      const shBot = st.dfl - (sh.thickness || 0.20);
+      const hwCar = wCar / 2.0;
+
+      if (wShL > 0) {
+        const shLPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        shLPoly.setAttribute('points', `
+          ${toScreen(-hwTotal, shTop).sx},${toScreen(-hwTotal, shTop).sy}
+          ${toScreen(-hwCar, shTop).sx},${toScreen(-hwCar, shTop).sy}
+          ${toScreen(-hwCar, shBot).sx},${toScreen(-hwCar, shBot).sy}
+          ${toScreen(-hwTotal, shBot).sx},${toScreen(-hwTotal, shBot).sy}
+        `);
+        shLPoly.setAttribute('fill', `url(#${shMat.pattern})`);
+        shLPoly.setAttribute('stroke', '#0f172a');
+        shLPoly.setAttribute('stroke-width', '1.5');
+        viewport.appendChild(shLPoly);
+      }
+
+      if (wShR > 0) {
+        const shRPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        shRPoly.setAttribute('points', `
+          ${toScreen(hwCar, shTop).sx},${toScreen(hwCar, shTop).sy}
+          ${toScreen(hwTotal, shTop).sx},${toScreen(hwTotal, shTop).sy}
+          ${toScreen(hwTotal, shBot).sx},${toScreen(hwTotal, shBot).sy}
+          ${toScreen(hwCar, shBot).sx},${toScreen(hwCar, shBot).sy}
+        `);
+        shRPoly.setAttribute('fill', `url(#${shMat.pattern})`);
+        shRPoly.setAttribute('stroke', '#0f172a');
+        shRPoly.setAttribute('stroke-width', '1.5');
+        viewport.appendChild(shRPoly);
+      }
+
+      // 5. Existing Ground Line (EGL)
+      const eglPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      let eglD = '';
+      st.terrain.forEach((pt, idx) => {
+        const sp = toScreen(pt.offset, pt.elev);
+        eglD += (idx === 0 ? 'M ' : 'L ') + `${sp.sx} ${sp.sy} `;
+      });
+      eglPath.setAttribute('d', eglD);
+      eglPath.setAttribute('stroke', '#10b981');
+      eglPath.setAttribute('stroke-width', '3');
+      eglPath.setAttribute('fill', 'none');
+      viewport.appendChild(eglPath);
+
+      // Points on EGL
+      st.terrain.forEach(pt => {
+        const sp = toScreen(pt.offset, pt.elev);
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', sp.sx); c.setAttribute('cy', sp.sy); c.setAttribute('r', '4');
+        c.setAttribute('fill', '#059669'); c.setAttribute('stroke', '#ffffff'); c.setAttribute('stroke-width', '1.5');
+        viewport.appendChild(c);
+
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('x', sp.sx); txt.setAttribute('y', sp.sy - 7);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('fill', '#a7f3d0');
+        txt.setAttribute('font-size', '9px');
+        txt.setAttribute('font-family', 'JetBrains Mono');
+        txt.textContent = `${pt.elev.toFixed(2)}`;
+        viewport.appendChild(txt);
+      });
+
+      // 6. Slope Indicator Labels (1:s)
+      const sFillL = st.sideSlopeFillLeft ?? 2.0;
+      const sFillR = st.sideSlopeFillRight ?? 2.0;
+      
+      const leftSlopeText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      leftSlopeText.setAttribute('x', toScreen((-hwTotal + sec.leftCatch.offset) / 2, (st.dfl + sec.leftCatch.elev) / 2).sx - 10);
+      leftSlopeText.setAttribute('y', toScreen((-hwTotal + sec.leftCatch.offset) / 2, (st.dfl + sec.leftCatch.elev) / 2).sy - 5);
+      leftSlopeText.setAttribute('fill', '#f59e0b');
+      leftSlopeText.setAttribute('font-size', '10px');
+      leftSlopeText.setAttribute('font-family', 'JetBrains Mono');
+      leftSlopeText.setAttribute('font-weight', 'bold');
+      leftSlopeText.textContent = `1:${sFillL.toFixed(2)}`;
+      viewport.appendChild(leftSlopeText);
+
+      const rightSlopeText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      rightSlopeText.setAttribute('x', toScreen((hwTotal + sec.rightCatch.offset) / 2, (st.dfl + sec.rightCatch.elev) / 2).sx + 10);
+      rightSlopeText.setAttribute('y', toScreen((hwTotal + sec.rightCatch.offset) / 2, (st.dfl + sec.rightCatch.elev) / 2).sy - 5);
+      rightSlopeText.setAttribute('fill', '#f59e0b');
+      rightSlopeText.setAttribute('font-size', '10px');
+      rightSlopeText.setAttribute('font-family', 'JetBrains Mono');
+      rightSlopeText.setAttribute('font-weight', 'bold');
+      rightSlopeText.textContent = `1:${sFillR.toFixed(2)}`;
+      viewport.appendChild(rightSlopeText);
+
+      // 7. Dimension Lines
+      const dimY = st.dfl + 1.2;
+      drawSvgDimension(viewport, toScreen(-hwCar, dimY), toScreen(hwCar, dimY), `ผิวจราจร W = ${wCar.toFixed(2)}m`, '#38bdf8');
+      if (wShL > 0) {
+        drawSvgDimension(viewport, toScreen(-hwTotal, dimY), toScreen(-hwCar, dimY), `ไหล่ L ${wShL.toFixed(2)}m`, '#f59e0b');
+      }
+      if (wShR > 0) {
+        drawSvgDimension(viewport, toScreen(hwCar, dimY), toScreen(hwTotal, dimY), `ไหล่ R ${wShR.toFixed(2)}m`, '#f59e0b');
+      }
+
+      // Centerline
+      const clP1 = toScreen(0, st.dfl + 2.0);
+      const clP2 = toScreen(0, st.dfl - 3.5);
+      const clLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      clLine.setAttribute('x1', clP1.sx); clLine.setAttribute('y1', clP1.sy);
+      clLine.setAttribute('x2', clP2.sx); clLine.setAttribute('y2', clP2.sy);
+      clLine.setAttribute('stroke', '#f43f5e'); clLine.setAttribute('stroke-dasharray', '5 3'); clLine.setAttribute('stroke-width', '1.5');
+      viewport.appendChild(clLine);
+
+      updateSectionLegend(shMat);
+
+      document.getElementById('statGrossArea').innerText = `${sec.grossFillArea.toFixed(2)} ตร.ม.`;
+      document.getElementById('statDeductArea').innerText = `-${sec.totalDeduction.toFixed(2)} ตร.ม.`;
+      document.getElementById('statNetFillArea').innerText = `${sec.netFillArea.toFixed(2)} ตร.ม.`;
+      document.getElementById('statCutArea').innerText = `${sec.cutArea.toFixed(2)} ตร.ม.`;
+    }
+
+    function drawSvgDimension(svg, p1, p2, text, color) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', p1.sx); line.setAttribute('y1', p1.sy);
+      line.setAttribute('x2', p2.sx); line.setAttribute('y2', p2.sy);
+      line.setAttribute('stroke', color); line.setAttribute('stroke-width', '1.2');
+      line.setAttribute('marker-start', 'url(#arrowSky)');
+      line.setAttribute('marker-end', 'url(#arrowSky)');
+      svg.appendChild(line);
+
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', (p1.sx + p2.sx) / 2);
+      t.setAttribute('y', p1.sy - 5);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('fill', color);
+      t.setAttribute('font-size', '10px');
+      t.setAttribute('font-weight', 'bold');
+      t.setAttribute('font-family', 'JetBrains Mono');
+      t.textContent = text;
+      svg.appendChild(t);
+    }
+
+    function updateSectionLegend(shMat) {
+      const el = document.getElementById('sectionLegend');
+      el.innerHTML = `
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-amber-400 inline-block rounded-sm"></span> ดินถมคันทางสุทธิ</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-slate-400 inline-block rounded-sm"></span> ผิวทาง คสล.</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 inline-block rounded-sm" style="background:${shMat.color}"></span> ไหล่ทาง ${shMat.name} ${shMat.isDeducted ? '(หักลดดินถม)' : '(รวมในดินถม)'}</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-emerald-400 inline-block"></span> ดินเดิม (EGL)</span>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. THREE.JS 3D SCENE & ELEVATION TARGETING
+    // -------------------------------------------------------------------------
+    function init3DScene() {
+      const container = document.getElementById('threeContainer');
+      if (!container) return;
+
+      const w = container.clientWidth || 700;
+      const h = container.clientHeight || 430;
+
+      scene3D = new THREE.Scene();
+      scene3D.background = new THREE.Color(0x020617);
+
+      camera3D = new THREE.PerspectiveCamera(45, w / h, 0.1, 5000);
+
+      renderer3D = new THREE.WebGLRenderer({ antialias: true });
+      renderer3D.setSize(w, h);
+      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer3D.domElement);
+
+      controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+      controls3D.enableDamping = true;
+      controls3D.dampingFactor = 0.05;
+
+      // Lights
+      scene3D.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.85);
+      dl.position.set(40, 80, 50);
+      scene3D.add(dl);
+
+      corridorGroup = new THREE.Group();
+      scene3D.add(corridorGroup);
+
+      window.addEventListener('resize', onWindowResize3D);
+      animate3D();
+    }
+
+    function onWindowResize3D() {
+      const container = document.getElementById('threeContainer');
+      if (!container || !renderer3D || !camera3D) return;
+      camera3D.aspect = container.clientWidth / container.clientHeight;
+      camera3D.updateProjectionMatrix();
+      renderer3D.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (controls3D) controls3D.update();
+      if (renderer3D && scene3D && camera3D) renderer3D.render(scene3D, camera3D);
+    }
+
+    function focus3DStation() {
+      const st = getCurrentStation();
+      if (!st || !camera3D || !controls3D) return;
+
+      const targetX = 0;
+      const targetY = st.dfl;
+      const targetZ = -st.chainage;
+
+      controls3D.target.set(targetX, targetY, targetZ);
+      camera3D.position.set(targetX + 25, targetY + 15, targetZ + 35);
+      camera3D.lookAt(targetX, targetY, targetZ);
+      controls3D.update();
+
+      document.getElementById('threeElevationReadout').innerText = `Focus: Sta. ${st.sta} | Target Y = ${targetY.toFixed(2)} m.`;
+    }
+
+    function focus3DEntireCorridor() {
+      if (stations.length === 0 || !camera3D || !controls3D) return;
+
+      const minChainage = stations[0].chainage;
+      const maxChainage = stations[stations.length - 1].chainage;
+      const midChainage = (minChainage + maxChainage) / 2.0;
+
+      const elevs = stations.map(s => s.dfl);
+      const avgElev = elevs.reduce((a, b) => a + b, 0) / elevs.length;
+      const lengthZ = Math.max(30, maxChainage - minChainage);
+
+      controls3D.target.set(0, avgElev, -midChainage);
+      camera3D.position.set(lengthZ * 0.8, avgElev + lengthZ * 0.5, -midChainage + lengthZ * 0.9);
+      camera3D.lookAt(0, avgElev, -midChainage);
+      controls3D.update();
+
+      document.getElementById('threeElevationReadout').innerText = `Corridor Center: Y = ${avgElev.toFixed(2)} m. | L = ${lengthZ.toFixed(1)} m.`;
+    }
+
+    function update3DCorridor(calcData) {
+      if (!corridorGroup) return;
+      while (corridorGroup.children.length > 0) {
+        const c = corridorGroup.children[0];
+        if (c.geometry) c.geometry.dispose();
+        corridorGroup.remove(c);
+      }
+
+      for (let i = 0; i < stations.length - 1; i++) {
+        const s1 = stations[i];
+        const s2 = stations[i+1];
+        const z1 = -s1.chainage;
+        const z2 = -s2.chainage;
+
+        const sh1 = s1.shoulder || getDefaultShoulder();
+        const sh2 = s2.shoulder || getDefaultShoulder();
+        const shMat1 = SHOULDER_MATERIALS[sh1.materialKey] || SHOULDER_MATERIALS.earth;
+
+        const hwCar1 = s1.carriagewayWidth / 2.0;
+        const hwCar2 = s2.carriagewayWidth / 2.0;
+
+        const hwTotal1 = (s1.carriagewayWidth + (sh1.widthLeft || 0) + (sh1.widthRight || 0)) / 2.0;
+        const hwTotal2 = (s2.carriagewayWidth + (sh2.widthLeft || 0) + (sh2.widthRight || 0)) / 2.0;
+
+        // 1. Carriageway Concrete Slab Mesh
+        const paveGeom = new THREE.BufferGeometry();
+        paveGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+          -hwCar1, s1.dfl + 0.02, z1,   hwCar1, s1.dfl + 0.02, z1,   hwCar2, s2.dfl + 0.02, z2,
+          -hwCar1, s1.dfl + 0.02, z1,   hwCar2, s2.dfl + 0.02, z2,  -hwCar2, s2.dfl + 0.02, z2
+        ]), 3));
+        paveGeom.computeVertexNormals();
+        corridorGroup.add(new THREE.Mesh(paveGeom, new THREE.MeshStandardMaterial({
+          color: 0x94a3b8, wireframe: isWireframe, side: THREE.DoubleSide
+        })));
+
+        // 2. Left Shoulder Ribbon Mesh
+        if ((sh1.widthLeft || 0) > 0 || (sh2.widthLeft || 0) > 0) {
+          const shLGeom = new THREE.BufferGeometry();
+          shLGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+            -hwTotal1, s1.dfl + 0.015, z1,  -hwCar1, s1.dfl + 0.015, z1,  -hwCar2, s2.dfl + 0.015, z2,
+            -hwTotal1, s1.dfl + 0.015, z1,  -hwCar2, s2.dfl + 0.015, z2, -hwTotal2, s2.dfl + 0.015, z2
+          ]), 3));
+          shLGeom.computeVertexNormals();
+          corridorGroup.add(new THREE.Mesh(shLGeom, new THREE.MeshStandardMaterial({
+            color: shMat1.threeColor, wireframe: isWireframe, side: THREE.DoubleSide
+          })));
+        }
+
+        // 3. Right Shoulder Ribbon Mesh
+        if ((sh1.widthRight || 0) > 0 || (sh2.widthRight || 0) > 0) {
+          const shRGeom = new THREE.BufferGeometry();
+          shRGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+            hwCar1, s1.dfl + 0.015, z1,   hwTotal1, s1.dfl + 0.015, z1,   hwTotal2, s2.dfl + 0.015, z2,
+            hwCar1, s1.dfl + 0.015, z1,   hwTotal2, s2.dfl + 0.015, z2,   hwCar2, s2.dfl + 0.015, z2
+          ]), 3));
+          shRGeom.computeVertexNormals();
+          corridorGroup.add(new THREE.Mesh(shRGeom, new THREE.MeshStandardMaterial({
+            color: shMat1.threeColor, wireframe: isWireframe, side: THREE.DoubleSide
+          })));
+        }
+
+        // 4. Embankment Fill Body Slopes using station-specific left/right side slopes
+        const sFillL1 = s1.sideSlopeFillLeft ?? 2.0;
+        const sFillL2 = s2.sideSlopeFillLeft ?? 2.0;
+        const baseWA1 = hwTotal1 + sFillL1 * Math.max(0.5, s1.dfl - s1.terrain[0].elev);
+        const baseWA2 = hwTotal2 + sFillL2 * Math.max(0.5, s2.dfl - s2.terrain[0].elev);
+
+        const slopeLGeom = new THREE.BufferGeometry();
+        slopeLGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+          -baseWA1, s1.terrain[0].elev, z1,  -hwTotal1, s1.dfl, z1,  -hwTotal2, s2.dfl, z2,
+          -baseWA1, s1.terrain[0].elev, z1,  -hwTotal2, s2.dfl, z2,  -baseWA2, s2.terrain[0].elev, z2
+        ]), 3));
+        slopeLGeom.computeVertexNormals();
+        corridorGroup.add(new THREE.Mesh(slopeLGeom, new THREE.MeshStandardMaterial({
+          color: 0xd97706, wireframe: isWireframe, side: THREE.DoubleSide
+        })));
+
+        const sFillR1 = s1.sideSlopeFillRight ?? 2.0;
+        const sFillR2 = s2.sideSlopeFillRight ?? 2.0;
+        const baseWR1 = hwTotal1 + sFillR1 * Math.max(0.5, s1.dfl - s1.terrain[s1.terrain.length - 1].elev);
+        const baseWR2 = hwTotal2 + sFillR2 * Math.max(0.5, s2.dfl - s2.terrain[s2.terrain.length - 1].elev);
+
+        const slopeRGeom = new THREE.BufferGeometry();
+        slopeRGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+          hwTotal1, s1.dfl, z1,  baseWR1, s1.terrain[s1.terrain.length - 1].elev, z1,  baseWR2, s2.terrain[s2.terrain.length - 1].elev, z2,
+          hwTotal1, s1.dfl, z1,  baseWR2, s2.terrain[s2.terrain.length - 1].elev, z2,  hwTotal2, s2.dfl, z2
+        ]), 3));
+        slopeRGeom.computeVertexNormals();
+        corridorGroup.add(new THREE.Mesh(slopeRGeom, new THREE.MeshStandardMaterial({
+          color: 0xd97706, wireframe: isWireframe, side: THREE.DoubleSide
+        })));
+      }
+
+      if (controls3D && controls3D.target.y === 0) {
+        focus3DStation();
+      }
+    }
+
+    function toggleWireframe3D() {
+      isWireframe = !isWireframe;
+      const btn = document.getElementById('wireframeBtn');
+      if (isWireframe) {
+        btn.classList.add('bg-sky-500', 'text-slate-950', 'font-bold');
+      } else {
+        btn.classList.remove('bg-sky-500', 'text-slate-950', 'font-bold');
+      }
+      recalculateAll();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. UI CONTROLLERS & DATA SYNC
+    // -------------------------------------------------------------------------
+    function syncShoulderThicknessWithCurrentStationTopPave() {
+      const st = getCurrentStation();
+      const topPave = (st.pavementLayers || [])[0];
+      if (topPave) {
+        updateCurrentStationShoulder('thickness', topPave.thickness);
+      }
+    }
+
+    function updateCurrentStationShoulder(field, value) {
+      const st = getCurrentStation();
+      if (!st.shoulder) st.shoulder = getDefaultShoulder();
+      st.shoulder[field] = value;
+      renderCurrentStationShoulderUI();
+      recalculateAll();
+    }
+
+    function copyCurrentShoulderToAll() {
+      const st = getCurrentStation();
+      const template = JSON.parse(JSON.stringify(st.shoulder || getDefaultShoulder()));
+      stations.forEach(s => {
+        s.shoulder = JSON.parse(JSON.stringify(template));
+      });
+      alert(`คัดลอกรูปแบบไหล่ทาง (${SHOULDER_MATERIALS[template.materialKey]?.name || ''}) ไปยังทุก Station เรียบร้อยแล้ว`);
+      recalculateAll();
+    }
+
+    function copyCurrentStationPavementToAll() {
+      const st = getCurrentStation();
+      const layersTemplate = JSON.parse(JSON.stringify(st.pavementLayers || []));
+      const carriageW = st.carriagewayWidth;
+
+      stations.forEach(s => {
+        s.carriagewayWidth = carriageW;
+        s.pavementLayers = JSON.parse(JSON.stringify(layersTemplate));
+      });
+      alert(`คัดลอกโครงสร้างชั้นทางของ Sta. ${st.sta} ไปยังทุก Station เรียบร้อยแล้ว`);
+      renderStationList();
+      renderCurrentStationLayersUI();
+      recalculateAll();
+    }
+
+    function copyCurrentSlopesToAll() {
+      const st = getCurrentStation();
+      const fL = st.sideSlopeFillLeft ?? 2.0;
+      const fR = st.sideSlopeFillRight ?? 2.0;
+      const cL = st.sideSlopeCutLeft ?? 1.5;
+      const cR = st.sideSlopeCutRight ?? 1.5;
+
+      stations.forEach(s => {
+        s.sideSlopeFillLeft = fL;
+        s.sideSlopeFillRight = fR;
+        s.sideSlopeCutLeft = cL;
+        s.sideSlopeCutRight = cR;
+      });
+      alert(`คัดลอกค่าลาดคันทาง (ถม: 1:${fL}/1:${fR}, ตัด: 1:${cL}/1:${cR}) ไปยังทุก Station เรียบร้อยแล้ว`);
+      renderStationList();
+      recalculateAll();
+    }
+
+    function onSlopeInputChange(type, value) {
+      const st = getCurrentStation();
+      const num = Math.max(0.1, parseFloat(value) || 1.0);
+      const isFillLinked = document.getElementById('linkFillSlopesCheckbox').checked;
+      const isCutLinked = document.getElementById('linkCutSlopesCheckbox').checked;
+
+      if (type === 'fillLeft') {
+        st.sideSlopeFillLeft = num;
+        if (isFillLinked) {
+          st.sideSlopeFillRight = num;
+          document.getElementById('staFillSlopeRight').value = num.toFixed(2);
+        }
+      } else if (type === 'fillRight') {
+        st.sideSlopeFillRight = num;
+        if (isFillLinked) {
+          st.sideSlopeFillLeft = num;
+          document.getElementById('staFillSlopeLeft').value = num.toFixed(2);
+        }
+      } else if (type === 'cutLeft') {
+        st.sideSlopeCutLeft = num;
+        if (isCutLinked) {
+          st.sideSlopeCutRight = num;
+          document.getElementById('staCutSlopeRight').value = num.toFixed(2);
+        }
+      } else if (type === 'cutRight') {
+        st.sideSlopeCutRight = num;
+        if (isCutLinked) {
+          st.sideSlopeCutLeft = num;
+          document.getElementById('staCutSlopeLeft').value = num.toFixed(2);
+        }
+      }
+
+      renderStationList();
+      recalculateAll();
+    }
+
+    function toggleLinkFillSlopes(isLinked) {
+      if (isLinked) {
+        const st = getCurrentStation();
+        st.sideSlopeFillRight = st.sideSlopeFillLeft;
+        document.getElementById('staFillSlopeRight').value = (st.sideSlopeFillLeft ?? 2.0).toFixed(2);
+        renderStationList();
+        recalculateAll();
+      }
+    }
+
+    function toggleLinkCutSlopes(isLinked) {
+      if (isLinked) {
+        const st = getCurrentStation();
+        st.sideSlopeCutRight = st.sideSlopeCutLeft;
+        document.getElementById('staCutSlopeRight').value = (st.sideSlopeCutLeft ?? 1.5).toFixed(2);
+        renderStationList();
+        recalculateAll();
+      }
+    }
+
+    function renderCurrentStationSlopesUI() {
+      const st = getCurrentStation();
+      document.getElementById('staSlopeIndicator').innerText = `Sta. ${st.sta}`;
+      
+      const fL = st.sideSlopeFillLeft ?? 2.0;
+      const fR = st.sideSlopeFillRight ?? 2.0;
+      const cL = st.sideSlopeCutLeft ?? 1.5;
+      const cR = st.sideSlopeCutRight ?? 1.5;
+
+      document.getElementById('staFillSlopeLeft').value = fL.toFixed(2);
+      document.getElementById('staFillSlopeRight').value = fR.toFixed(2);
+      document.getElementById('staCutSlopeLeft').value = cL.toFixed(2);
+      document.getElementById('staCutSlopeRight').value = cR.toFixed(2);
+
+      document.getElementById('linkFillSlopesCheckbox').checked = (fL === fR);
+      document.getElementById('linkCutSlopesCheckbox').checked = (cL === cR);
+    }
+
+    function renderCurrentStationShoulderUI() {
+      const st = getCurrentStation();
+      const sh = st.shoulder || getDefaultShoulder();
+
+      document.getElementById('staShoulderIndicator').innerText = `Sta. ${st.sta}`;
+      document.getElementById('staShoulderMaterialSelect').value = sh.materialKey;
+      document.getElementById('staShoulderWidthLeft').value = (sh.widthLeft !== undefined ? sh.widthLeft : 1.50).toFixed(2);
+      document.getElementById('staShoulderWidthRight').value = (sh.widthRight !== undefined ? sh.widthRight : 1.50).toFixed(2);
+      document.getElementById('staShoulderThickness').value = (sh.thickness !== undefined ? sh.thickness : 0.20).toFixed(2);
+
+      const mat = SHOULDER_MATERIALS[sh.materialKey] || SHOULDER_MATERIALS.earth;
+      const status = document.getElementById('staShoulderDeductStatus');
+      if (mat.isDeducted) {
+        status.innerText = `หักลบวัสดุไหล่ทาง (${mat.name}) ออกจากคันทาง`;
+        status.className = 'font-semibold text-amber-400';
+      } else {
+        status.innerText = 'ใช้วัสดุดินคันทางเดิม (ไม่หักลดปริมาตร)';
+        status.className = 'font-semibold text-slate-400';
+      }
+    }
+
+    function renderCurrentStationLayersUI() {
+      const st = getCurrentStation();
+      document.getElementById('staLayerIndicator').innerText = `Sta. ${st.sta}`;
+      document.getElementById('currentStationBadgeText').innerText = `Sta. ${st.sta}`;
+
+      const container = document.getElementById('layersContainer');
+      const layers = st.pavementLayers || [];
+
+      container.innerHTML = layers.map((layer, index) => {
+        const mat = PAVEMENT_TYPES[layer.type] || PAVEMENT_TYPES.concrete;
+        return `
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 transition">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold font-mono bg-slate-800 text-slate-300">
+                  ${index + 1}
+                </span>
+                <input type="text" value="${layer.name}" onchange="getCurrentStation().pavementLayers[${index}].name=this.value; recalculateAll();" class="bg-transparent text-xs font-semibold text-white outline-none w-44">
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="getCurrentStation().pavementLayers[${index}].enabled=!getCurrentStation().pavementLayers[${index}].enabled; renderCurrentStationLayersUI(); recalculateAll();" class="text-[10px] px-1.5 py-0.5 rounded ${layer.enabled ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-900 text-slate-500 border border-slate-800'}">
+                  ${layer.enabled ? 'เปิด' : 'ปิด'}
+                </button>
+                <button type="button" onclick="getCurrentStation().pavementLayers.splice(${index},1); renderCurrentStationLayersUI(); recalculateAll();" class="p-1 text-slate-500 hover:text-rose-400">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span class="text-[9px] text-slate-400 block">ความกว้างชั้นนี้ (ม.)</span>
+                <input type="number" step="0.25" value="${layer.width}" onchange="getCurrentStation().pavementLayers[${index}].width=parseFloat(this.value)||0; recalculateAll();" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white font-mono outline-none">
+              </div>
+              <div>
+                <span class="text-[9px] text-slate-400 block">ความหนา (ม.)</span>
+                <input type="number" step="0.01" value="${layer.thickness}" onchange="getCurrentStation().pavementLayers[${index}].thickness=parseFloat(this.value)||0.05; recalculateAll();" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-amber-300 font-mono outline-none">
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('stationPaveThickText').innerText = `${getStationTotalPaveThickness(st).toFixed(2)} ม.`;
+      lucide.createIcons();
+    }
+
+    function addNewPavementLayerToCurrentStation() {
+      const st = getCurrentStation();
+      if (!st.pavementLayers) st.pavementLayers = [];
+      st.pavementLayers.push({
+        id: 'lay_' + Date.now(),
+        type: 'crushed_rock',
+        name: 'ชั้นเสริมหินคลุก/ลูกรัง ' + (st.pavementLayers.length + 1),
+        width: st.carriagewayWidth + 0.50,
+        thickness: 0.15,
+        shrinkage: 1.25,
+        enabled: true
+      });
+      renderCurrentStationLayersUI();
+      recalculateAll();
+    }
+
+    function renderStationList() {
+      const tbody = document.getElementById('stationTableBody');
+      const activeSt = getCurrentStation();
+      document.getElementById('activeSectionBadge').innerText = `Sta. ${activeSt.sta}`;
+      document.getElementById('editingStaBadge').innerText = `Sta. ${activeSt.sta}`;
+
+      tbody.innerHTML = stations.map((st, i) => {
+        const isSelected = i === currentStationIndex;
+        const fL = st.sideSlopeFillLeft ?? 2.0;
+        const fR = st.sideSlopeFillRight ?? 2.0;
+        const cL = st.sideSlopeCutLeft ?? 1.5;
+        const cR = st.sideSlopeCutRight ?? 1.5;
+
+        const fillStr = (fL === fR) ? `1:${fL.toFixed(1)}` : `${fL.toFixed(1)}/${fR.toFixed(1)}`;
+        const cutStr = (cL === cR) ? `1:${cL.toFixed(1)}` : `${cL.toFixed(1)}/${cR.toFixed(1)}`;
+
+        return `
+          <tr class="cursor-pointer transition ${isSelected ? 'bg-sky-950/40 border-l-4 border-sky-500 text-white font-semibold' : 'hover:bg-slate-800/40'}" onclick="selectStation(${i})">
+            <td class="py-2 px-2.5">
+              <input type="text" value="${st.sta}" onclick="event.stopPropagation()" onchange="stations[${i}].sta=this.value; recalculateAll();" class="bg-transparent text-xs w-16 outline-none border-b border-transparent hover:border-slate-600 focus:border-sky-500">
+            </td>
+            <td class="py-2 px-2 text-right">
+              <input type="number" value="${st.chainage}" onclick="event.stopPropagation()" onchange="stations[${i}].chainage=parseFloat(this.value)||0; stations.sort((a,b)=>a.chainage-b.chainage); recalculateAll();" class="bg-transparent text-xs w-14 text-right outline-none">
+            </td>
+            <td class="py-2 px-2 text-right">
+              <input type="number" step="0.05" value="${st.dfl.toFixed(2)}" onclick="event.stopPropagation()" onchange="stations[${i}].dfl=parseFloat(this.value)||0; recalculateAll();" class="bg-transparent text-xs w-14 text-right outline-none text-sky-400 font-bold">
+            </td>
+            <td class="py-2 px-2 text-right">
+              <input type="number" step="0.25" value="${st.carriagewayWidth}" onclick="event.stopPropagation()" onchange="stations[${i}].carriagewayWidth=parseFloat(this.value)||0; recalculateAll();" class="bg-transparent text-xs w-12 text-right outline-none">
+            </td>
+            <td class="py-2 px-2 text-center text-[10px] text-amber-400 font-mono">${fillStr}</td>
+            <td class="py-2 px-2 text-center text-[10px] text-rose-400 font-mono">${cutStr}</td>
+            <td class="py-2 px-2 text-center">
+              <button type="button" onclick="deleteStation(${i}, event)" class="text-slate-500 hover:text-rose-400 p-1">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderTerrainEditor() {
+      const st = getCurrentStation();
+      const tbody = document.getElementById('terrainPointsBody');
+      tbody.innerHTML = st.terrain.sort((a,b) => a.offset - b.offset).map((pt, pIdx) => `
+        <tr>
+          <td class="py-1 px-2">
+            <input type="number" step="0.5" value="${pt.offset}" onchange="stations[${currentStationIndex}].terrain[${pIdx}].offset=parseFloat(this.value)||0; recalculateAll();" class="w-20 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white">
+          </td>
+          <td class="py-1 px-2">
+            <input type="number" step="0.05" value="${pt.elev}" onchange="stations[${currentStationIndex}].terrain[${pIdx}].elev=parseFloat(this.value)||0; recalculateAll();" class="w-20 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-emerald-400 font-semibold">
+          </td>
+          <td class="py-1 px-1 text-center">
+            ${st.terrain.length > 2 ? `<button onclick="stations[${currentStationIndex}].terrain.splice(${pIdx},1); renderTerrainEditor(); recalculateAll();" class="text-slate-500 hover:text-rose-400 p-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function selectStation(idx) {
+      currentStationIndex = idx;
+      renderStationList();
+      renderCurrentStationSlopesUI();
+      renderCurrentStationLayersUI();
+      renderCurrentStationShoulderUI();
+      renderTerrainEditor();
+      recalculateAll();
+
+      if (activeTab === '3d') {
+        focus3DStation();
+      }
+    }
+
+    function addNewStation() {
+      const last = stations[stations.length - 1];
+      const nextCh = last.chainage + 25;
+      stations.push({
+        id: 'st_' + Date.now(),
+        sta: `0+${String(nextCh).padStart(3, '0')}`,
+        chainage: nextCh,
+        dfl: last.dfl + 0.25,
+        carriagewayWidth: last.carriagewayWidth,
+        sideSlopeFillLeft: last.sideSlopeFillLeft ?? 2.0,
+        sideSlopeFillRight: last.sideSlopeFillRight ?? 2.0,
+        sideSlopeCutLeft: last.sideSlopeCutLeft ?? 1.5,
+        sideSlopeCutRight: last.sideSlopeCutRight ?? 1.5,
+        shoulder: JSON.parse(JSON.stringify(last.shoulder || getDefaultShoulder())),
+        pavementLayers: JSON.parse(JSON.stringify(last.pavementLayers || getDefaultPavementLayers(last.carriagewayWidth))),
+        terrain: JSON.parse(JSON.stringify(last.terrain))
+      });
+      currentStationIndex = stations.length - 1;
+      renderStationList();
+      renderCurrentStationSlopesUI();
+      renderCurrentStationLayersUI();
+      renderCurrentStationShoulderUI();
+      renderTerrainEditor();
+      recalculateAll();
+    }
+
+    function deleteStation(idx, e) {
+      e.stopPropagation();
+      if (stations.length <= 2) {
+        alert('จำเป็นต้องมีอย่างน้อย 2 Station');
+        return;
+      }
+      stations.splice(idx, 1);
+      if (currentStationIndex >= stations.length) currentStationIndex = stations.length - 1;
+      renderStationList();
+      renderCurrentStationSlopesUI();
+      renderCurrentStationLayersUI();
+      renderCurrentStationShoulderUI();
+      renderTerrainEditor();
+      recalculateAll();
+    }
+
+    function addTerrainPoint() {
+      const st = getCurrentStation();
+      const last = st.terrain[st.terrain.length - 1];
+      st.terrain.push({ offset: (last ? last.offset + 4 : 8), elev: (last ? last.elev : 100.0) });
+      renderTerrainEditor();
+      recalculateAll();
+    }
+
+    function loadProjectPreset(presetKey) {
+      if (presetKey === 'variable_slopes') {
+        stations = [
+          {
+            id: 'st_0', sta: '0+000', chainage: 0, dfl: 102.50, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 2.50, sideSlopeFillRight: 2.50,
+            sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+            shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -18, elev: 99.8 }, { offset: -9, elev: 100.1 }, { offset: 0, elev: 100.4 }, { offset: 9, elev: 100.2 }, { offset: 18, elev: 99.7 }]
+          },
+          {
+            id: 'st_1', sta: '0+025', chainage: 25, dfl: 102.80, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 2.00, sideSlopeFillRight: 2.00,
+            sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+            shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 100.8 }, { offset: -8, elev: 101.1 }, { offset: 0, elev: 101.3 }, { offset: 8, elev: 101.0 }, { offset: 16, elev: 100.6 }]
+          },
+          {
+            id: 'st_2', sta: '0+050', chainage: 50, dfl: 103.10, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 1.50, sideSlopeFillRight: 1.50,
+            sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+            shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 101.9 }, { offset: -8, elev: 102.1 }, { offset: 0, elev: 102.3 }, { offset: 8, elev: 102.0 }, { offset: 16, elev: 101.7 }]
+          }
+        ];
+      } else if (presetKey === 'mountain_transition') {
+        stations = [
+          {
+            id: 'st_0', sta: '0+000', chainage: 0, dfl: 100.00, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 2.00, sideSlopeFillRight: 2.00,
+            sideSlopeCutLeft: 1.0, sideSlopeCutRight: 1.0,
+            shoulder: { materialKey: 'asphalt', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 98.2 }, { offset: -8, elev: 98.5 }, { offset: 0, elev: 98.8 }, { offset: 8, elev: 98.6 }, { offset: 16, elev: 98.1 }]
+          },
+          {
+            id: 'st_1', sta: '0+025', chainage: 25, dfl: 100.80, carriagewayWidth: 8.50,
+            sideSlopeFillLeft: 1.75, sideSlopeFillRight: 1.75,
+            sideSlopeCutLeft: 0.75, sideSlopeCutRight: 0.75,
+            shoulder: { materialKey: 'asphalt', widthLeft: 2.00, widthRight: 2.00, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(8.50),
+            terrain: [{ offset: -16, elev: 99.5 }, { offset: -8, elev: 99.8 }, { offset: 0, elev: 100.1 }, { offset: 8, elev: 99.9 }, { offset: 16, elev: 99.3 }]
+          },
+          {
+            id: 'st_2', sta: '0+050', chainage: 50, dfl: 101.50, carriagewayWidth: 10.00,
+            sideSlopeFillLeft: 1.50, sideSlopeFillRight: 1.50,
+            sideSlopeCutLeft: 0.5, sideSlopeCutRight: 0.5,
+            shoulder: { materialKey: 'concrete', widthLeft: 2.50, widthRight: 2.50, thickness: 0.25 },
+            pavementLayers: getDefaultPavementLayers(10.00),
+            terrain: [{ offset: -16, elev: 102.5 }, { offset: -7, elev: 102.8 }, { offset: 0, elev: 103.0 }, { offset: 7, elev: 102.7 }, { offset: 16, elev: 102.0 }]
+          }
+        ];
+      } else if (presetKey === 'high_elevation') {
+        stations = [
+          {
+            id: 'st_0', sta: '10+000', chainage: 10000, dfl: 120.50, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 2.0, sideSlopeFillRight: 2.0,
+            sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+            shoulder: { materialKey: 'crushed_rock', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 118.2 }, { offset: -8, elev: 118.8 }, { offset: 0, elev: 119.0 }, { offset: 8, elev: 118.5 }, { offset: 16, elev: 117.8 }]
+          },
+          {
+            id: 'st_1', sta: '10+030', chainage: 10030, dfl: 121.20, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 1.75, sideSlopeFillRight: 1.75,
+            sideSlopeCutLeft: 1.5, sideSlopeCutRight: 1.5,
+            shoulder: { materialKey: 'crushed_rock', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 119.0 }, { offset: -8, elev: 119.5 }, { offset: 0, elev: 119.8 }, { offset: 8, elev: 119.2 }, { offset: 16, elev: 118.6 }]
+          },
+          {
+            id: 'st_2', sta: '10+060', chainage: 10060, dfl: 122.00, carriagewayWidth: 7.00,
+            sideSlopeFillLeft: 1.5, sideSlopeFillRight: 1.5,
+            sideSlopeCutLeft: 1.0, sideSlopeCutRight: 1.0,
+            shoulder: { materialKey: 'crushed_rock', widthLeft: 1.50, widthRight: 1.50, thickness: 0.20 },
+            pavementLayers: getDefaultPavementLayers(7.00),
+            terrain: [{ offset: -16, elev: 123.0 }, { offset: -7, elev: 123.4 }, { offset: 0, elev: 123.6 }, { offset: 7, elev: 123.1 }, { offset: 16, elev: 122.3 }]
+          }
+        ];
+      }
+
+      currentStationIndex = 0;
+      renderStationList();
+      renderCurrentStationSlopesUI();
+      renderCurrentStationLayersUI();
+      renderCurrentStationShoulderUI();
+      renderTerrainEditor();
+      recalculateAll();
+      focus3DEntireCorridor();
+    }
+
+    function recalculateAll() {
+      const q = calculateCorridorQuantities();
+
+      // Top metrics ribbon
+      document.getElementById('metricCutVol').textContent = q.totalCut.toFixed(2);
+      document.getElementById('metricFillVol').textContent = q.totalNetFill.toFixed(2);
+      document.getElementById('metricShoulderVol').textContent = q.totalShoulderVol.toFixed(2);
+      document.getElementById('metricTrucks').textContent = q.totalTrucks.toLocaleString();
+
+      // BOQ Station Table
+      const tbody = document.getElementById('boqTableBody');
+      tbody.innerHTML = q.intervals.map(r => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="py-2 px-3 font-semibold text-white">Sta. ${r.from} &rarr; ${r.to}</td>
+          <td class="py-2 px-2 text-right">${r.L.toFixed(1)}</td>
+          <td class="py-2 px-2 text-right text-rose-400 font-bold">${r.cutVol.toFixed(2)}</td>
+          <td class="py-2 px-2 text-right text-amber-400 font-bold">${r.fillVol.toFixed(2)}</td>
+          <td class="py-2 px-2 text-right text-sky-400 font-bold">${r.shoulderVol.toFixed(2)}</td>
+          <td class="py-2 px-2 text-right text-amber-300 font-bold">${r.looseFill.toFixed(2)}</td>
+          <td class="py-2 px-3 text-right text-emerald-300 font-bold">${r.trucks.toLocaleString()}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tfootCutTotal').textContent = q.totalCut.toFixed(2) + ' m³';
+      document.getElementById('tfootFillTotal').textContent = q.totalNetFill.toFixed(2) + ' m³';
+      document.getElementById('tfootShoulderTotal').textContent = q.totalShoulderVol.toFixed(2) + ' m³';
+      document.getElementById('tfootLooseTotal').textContent = q.totalLooseFill.toFixed(2) + ' m³';
+      document.getElementById('tfootTrucksTotal').textContent = q.totalTrucks.toLocaleString() + ' เที่ยว';
+
+      // Materials Breakdown Cards
+      const matContainer = document.getElementById('materialsBreakdownCards');
+      const items = [
+        `
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <span class="text-[10px] text-sky-400 block font-semibold truncate">ปริมาตรไหล่ทางรวม</span>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span class="text-sm font-bold text-sky-300 font-mono">${q.totalShoulderVol.toFixed(2)}</span>
+            <span class="text-[10px] text-slate-500">m³</span>
+          </div>
+          <span class="text-[10px] text-slate-400 mt-1 block">คำนวณแยกตามวัสดุแต่ละช่วง</span>
+        </div>
+        `
+      ];
+
+      q.layersSummary.forEach(l => {
+        items.push(`
+          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+            <span class="text-[10px] text-slate-400 block truncate">${l.name}</span>
+            <div class="flex items-baseline gap-1 mt-0.5">
+              <span class="text-sm font-bold text-slate-200 font-mono">${l.vol.toFixed(2)}</span>
+              <span class="text-[10px] text-slate-500">m³</span>
+            </div>
+            <span class="text-[10px] text-slate-400 mt-1 block">หลวม ${l.loose.toFixed(2)}m³</span>
+          </div>
+        `);
+      });
+      matContainer.innerHTML = items.join('');
+
+      // Render 2D SVG
+      renderCrossSectionSVG(q);
+
+      // Render 3D Model
+      update3DCorridor(q);
+    }
+
+    // 2D Pan & Zoom Handlers
+    function setupSvg2DHandlers() {
+      const svg = document.getElementById('crossSectionSvg');
+      svg.addEventListener('mousedown', (e) => {
+        svgState.isDragging = true;
+        svgState.startX = e.clientX - svgState.panX;
+        svgState.startY = e.clientY - svgState.panY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!svgState.isDragging) return;
+        svgState.panX = e.clientX - svgState.startX;
+        svgState.panY = e.clientY - svgState.startY;
+        renderCrossSectionSVG();
+      });
+      window.addEventListener('mouseup', () => { svgState.isDragging = false; });
+      svg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 0.85;
+        zoom2D(factor);
+      }, { passive: false });
+    }
+
+    function zoom2D(factor) {
+      svgState.zoom = Math.min(Math.max(svgState.zoom * factor, 0.4), 4.0);
+      renderCrossSectionSVG();
+    }
+
+    function reset2DView() {
+      svgState.zoom = 1.0;
+      svgState.panX = 0;
+      svgState.panY = 0;
+      renderCrossSectionSVG();
+    }
+
+    function switchVisualTab(tabKey) {
+      activeTab = tabKey;
+      const b2d = document.getElementById('viewTab2dBtn');
+      const b3d = document.getElementById('viewTab3dBtn');
+      const v2d = document.getElementById('viewport2D');
+      const v3d = document.getElementById('viewport3D');
+      const c2d = document.getElementById('controls2d');
+      const c3d = document.getElementById('controls3d');
+
+      if (tabKey === '2d') {
+        b2d.className = 'px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium transition shadow flex items-center gap-1.5';
+        b3d.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white font-medium transition flex items-center gap-1.5';
+        v2d.classList.remove('hidden'); v3d.classList.add('hidden');
+        c2d.classList.remove('hidden'); c3d.classList.add('hidden');
+        setTimeout(() => recalculateAll(), 30);
+      } else {
+        b3d.className = 'px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium transition shadow flex items-center gap-1.5';
+        b2d.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white font-medium transition flex items-center gap-1.5';
+        v3d.classList.remove('hidden'); v2d.classList.add('hidden');
+        c3d.classList.remove('hidden'); c2d.classList.add('hidden');
+        if (!renderer3D) init3DScene();
+        setTimeout(() => { 
+          onWindowResize3D(); 
+          recalculateAll(); 
+          focus3DStation();
+        }, 30);
+      }
+    }
+
+    function exportCSV() {
+      const q = calculateCorridorQuantities();
+      let csv = '\uFEFF'; // UTF-8 BOM for Thai Excel
+      csv += 'ช่วงสถานี,ระยะ L (ม.),ปริมาตรดินตัด (ลบ.ม.),ปริมาตรดินถมสุทธิ (ลบ.ม.),ปริมาตรไหล่ทาง (ลบ.ม.),ดินถมหลวม +20% (ลบ.ม.),เที่ยวรถ 10 ล้อ\n';
+
+      q.intervals.forEach(r => {
+        csv += `"Sta. ${r.from} -> ${r.to}",${r.L.toFixed(2)},${r.cutVol.toFixed(2)},${r.fillVol.toFixed(2)},${r.shoulderVol.toFixed(2)},${r.looseFill.toFixed(2)},${r.trucks}\n`;
+      });
+
+      csv += `"รวมทั้งสิ้น",${q.totalLength.toFixed(2)},${q.totalCut.toFixed(2)},${q.totalNetFill.toFixed(2)},${q.totalShoulderVol.toFixed(2)},${q.totalLooseFill.toFixed(2)},${q.totalTrucks}\n\n`;
+
+      csv += 'รายการวัสดุโครงสร้างชั้นทาง,ปริมาตรแน่น (ลบ.ม.),ปริมาตรหลวม (ลบ.ม.)\n';
+      q.layersSummary.forEach(l => {
+        csv += `"${l.name}",${l.vol.toFixed(2)},${l.loose.toFixed(2)}\n`;
+      });
+      csv += `"ปริมาตรวัสดุไหล่ทางรวม",${q.totalShoulderVol.toFixed(2)},${(q.totalShoulderVol * 1.15).toFixed(2)}\n`;
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Highway_Earthwork_Custom_Slopes_BOQ_${Date.now()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // App Initialization
+    window.addEventListener('load', () => {
+      renderStationList();
+      renderCurrentStationSlopesUI();
+      renderCurrentStationLayersUI();
+      renderCurrentStationShoulderUI();
+      renderTerrainEditor();
+      setupSvg2DHandlers();
+      init3DScene();
+      recalculateAll();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
