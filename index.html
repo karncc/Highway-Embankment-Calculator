@@ -1,1658 +1,1443 @@
 <!DOCTYPE html>
-<html lang="th" class="h-full bg-slate-950 text-slate-100">
+<html lang="th">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบคำนวณปริมาตรงานดินตัด-ถมและโครงสร้างทางหลายชั้น (Highway Earthwork & Pavement Suite)</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Highway Earthwork Suite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: เครื่องมือวิศวกรสำนักงาน — ชัด เงียบ เชื่อถือได้
+   IDEA: แผ่นงานรูปตัดขวางของงานทาง (cross-section sheet) + ตาราง BOQ
+   PICTURE: รูปตัดขวาง 2D ที่แยกพื้นที่ดินถม/ดินตัด/ชั้นทางจริง และแบบจำลอง 3D
+   COLOUR and TYPE: พื้นสเลต, ถม = อำพัน, ตัด = กุหลาบ, ดินเดิม = เขียว, IBM Plex Sans Thai + Mono
+   LAYOUT: แถบผลรวมด้านบน, ตัวแก้ไขซ้าย, รูปตัดขวา, BOQ ด้านล่าง; ซ้อนเป็นคอลัมน์เดียวบนจอแคบ */
+:root{color-scheme:dark light;
+  --bg:light-dark(#eef1f5,#0a0f16);--panel:light-dark(#ffffff,#111923);--panel2:light-dark(#f6f8fa,#0d141d);
+  --line:light-dark(#d7dee7,#1f2b3a);--line2:light-dark(#e6ebf1,#18222f);
+  --ink:light-dark(#0f1822,#e5ecf4);--mute:light-dark(#566577,#8b9bb0);--faint:light-dark(#7b8898,#64748b);
+  --acc:light-dark(#0369a1,#38bdf8);--accbg:light-dark(#e0f2fe,#0c2537);
+  --fill:light-dark(#b45309,#f59e0b);--fillbg:light-dark(#fef3c7,#2a1d07);
+  --cut:light-dark(#be123c,#fb7185);--cutbg:light-dark(#ffe4e6,#2b0f16);
+  --egl:light-dark(#047857,#34d399);--ok:light-dark(#047857,#34d399);--warn:light-dark(#b45309,#fbbf24);
+  --grid:light-dark(#e3e8ee,#162130);--gridtxt:light-dark(#8090a2,#5d6e84);
+  --shadow:0 1px 2px rgb(0 0 0/.06),0 4px 16px rgb(0 0 0/.06);
+  --mono:'IBM Plex Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'IBM Plex Sans Thai','Prompt',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}.small{font-size:12px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Three.js and OrbitControls -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+/* Header */
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1680px;margin:auto;padding:10px max(2vw,14px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--acc);display:grid;place-items:center;color:var(--panel)}
+.logo svg{width:20px;height:20px}
+.brand h1{font-size:15px;margin:0;line-height:1.2;font-weight:700}
+.pname{border:1px solid transparent;background:transparent;border-radius:6px;padding:1px 5px;margin-left:-5px;font-size:12.5px;color:var(--mute);width:min(340px,60vw)}
+.pname:hover,.pname:focus{border-color:var(--line);background:var(--panel2);outline:none}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
 
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Prompt', 'sans-serif'],
-            display: ['Chakra Petch', 'Prompt', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            cut: {
-              400: '#f87171',
-              500: '#ef4444',
-              600: '#dc2626',
-              900: '#7f1d1d',
-              950: '#450a0a',
-            },
-            fill: {
-              400: '#38bdf8',
-              500: '#0ea5e9',
-              600: '#0284c7',
-              900: '#0c4a6e',
-              950: '#082f49',
-            }
-          }
-        }
-      }
-    }
-  </script>
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;font-size:13px;cursor:pointer;min-height:34px;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--panel2);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{padding:3px 8px;min-height:28px;font-size:12px}
+.btn.icon{padding:0;width:34px;justify-content:center}
+.btn.sm.icon{width:28px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.on{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+.menu{position:relative}
+.menu>.pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:300px;display:none;z-index:40}
+.menu.open>.pop{display:block}
+.pop button{display:flex;width:100%;text-align:left;gap:8px;align-items:flex-start;border:0;background:none;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+.pop button:hover{background:var(--panel2)}
+.pop button small{display:block;color:var(--mute);font-size:12px}
+.pop hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 
-  <style>
-    body { font-family: 'Prompt', sans-serif; }
-    .heading-font { font-family: 'Chakra Petch', sans-serif; }
-    input[type=number]::-webkit-inner-spin-button, 
-    input[type=number]::-webkit-outer-spin-button { 
-      -webkit-appearance: none; 
-      margin: 0; 
-    }
-    input[type=number] { -moz-appearance: textfield; }
-    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: #090d16; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #334155; }
-    .svg-canvas { cursor: grab; }
-    .svg-canvas:active { cursor: grabbing; }
+/* KPI strip */
+.wrap{max-width:1680px;margin:auto;padding:14px max(2vw,14px) 40px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.kpi .l{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.kpi .v{font-family:var(--mono);font-size:clamp(18px,1.7vw,24px);font-weight:600;line-height:1.25;white-space:nowrap}
+.kpi .u{font-size:12px;color:var(--mute);font-family:inherit;font-weight:400;margin-left:4px}
+.kpi .s{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+.c-cut{color:var(--cut)}.c-fill{color:var(--fill)}.c-acc{color:var(--acc)}.c-ok{color:var(--ok)}.c-egl{color:var(--egl)}
 
-    @media print {
-      body { background-color: #ffffff !important; color: #000000 !important; }
-      .no-print { display: none !important; }
-      .print-border { border: 1px solid #cbd5e1 !important; }
-    }
-  </style>
+/* Main grid */
+.grid{display:grid;grid-template-columns:minmax(380px,460px) minmax(0,1fr);grid-template-areas:"ed view" "ed boq";gap:14px;align-items:start}
+.ed{grid-area:ed;display:flex;flex-direction:column;gap:14px}
+.view{grid-area:view}.boq{grid-area:boq}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.ch h2{font-size:14px;margin:0;font-weight:600}
+.ch p{margin:1px 0 0;font-size:12px;color:var(--mute)}
+.cb{padding:12px 14px}
+
+/* Station table */
+.stwrap{max-height:270px;overflow:auto}
+table{border-collapse:collapse;width:100%}
+.tbl{font-size:12.5px}
+.tbl th{position:sticky;top:0;background:var(--panel2);color:var(--mute);font-weight:500;text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1;font-size:12px}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td{padding:6px 8px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover{background:var(--panel2)}
+.tbl tr.sel{background:var(--accbg)!important;box-shadow:inset 3px 0 0 var(--acc)}
+.tbl tfoot td{font-weight:600;background:var(--panel2);border-top:1px solid var(--line);border-bottom:0}
+.tag{display:inline-block;border-radius:5px;padding:0 6px;font-size:11.5px;font-weight:600}
+.tag.f{background:var(--fillbg);color:var(--fill)}.tag.c{background:var(--cutbg);color:var(--cut)}
+.wicon{color:var(--warn);vertical-align:-3px}
+
+/* Station editor */
+.stnav{display:flex;align-items:center;gap:6px}
+.stname{font-family:var(--mono);font-weight:600;font-size:15px;color:var(--acc);min-width:92px;text-align:center}
+.tabs{display:flex;gap:2px;padding:4px;margin:10px 14px 0;background:var(--panel2);border:1px solid var(--line2);border-radius:10px}
+.tabs button{flex:1;border:0;background:none;border-radius:7px;padding:7px 4px;font-size:13px;cursor:pointer;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:5px}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.tabs .cnt{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.pane{display:none;padding:12px 14px 14px}.pane.on{display:block}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fld label,.lbl{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+.inp{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px;font-family:var(--mono);min-height:36px}
+.inp:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
+select.inp{font-family:inherit;font-size:13.5px}
+.pre{position:relative}.pre>span{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--faint);font-family:var(--mono);font-size:13px;pointer-events:none}.pre>.inp{padding-left:28px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.box{border:1px solid var(--line2);border-radius:10px;padding:10px;background:var(--panel2)}
+.box h3{font-size:13px;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mute);font-weight:400;cursor:pointer}
+.chk input{accent-color:var(--acc);width:15px;height:15px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.sb{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:10px}
+.sum{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line2)}
+
+.layer{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
+.layer.off{opacity:.55}
+.layer .hd{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.layer .sw{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgb(0 0 0/.25)}
+.layer .nm{flex:1;border:1px solid transparent;background:none;border-radius:6px;padding:3px 5px;font-weight:600;font-size:13px}
+.layer .nm:hover,.layer .nm:focus{border-color:var(--line);background:var(--panel2);outline:none}
+.layer .fg{grid-template-columns:1.4fr 1fr 1fr}
+.layer .inp{min-height:32px;padding:4px 7px;font-size:13px}
+
+.tlist .tbl td{padding:3px 6px}
+.tlist .inp{min-height:30px;padding:3px 7px;font-size:13px}
+textarea.inp{font-size:12.5px;min-height:90px;resize:vertical}
+details>summary{cursor:pointer;font-size:12.5px;color:var(--acc);list-style:none;display:inline-flex;gap:5px;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+
+.warns{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+.warns li{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:8px;padding:6px 9px}
+.warns li svg{margin-top:2px}
+
+/* Viewer */
+.vbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:6px;font-size:13px;cursor:pointer;color:var(--mute);display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.vctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.vctl select{min-height:30px;padding:2px 6px;font-size:12px;border-radius:7px;border:1px solid var(--line);background:var(--panel)}
+.fig{position:relative;height:min(470px,58vh);min-height:320px;background:var(--panel2);overflow:hidden;touch-action:none}
+.fig>svg,.fig>div.three{position:absolute;inset:0;width:100%;height:100%}
+#xs{cursor:grab;user-select:none}#xs.drag{cursor:grabbing}
+.ovl{position:absolute;left:10px;top:10px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line2);padding:4px 8px;border-radius:7px;pointer-events:none;backdrop-filter:blur(4px)}
+.ovl b{color:var(--ink);font-family:var(--mono);font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;border-top:1px solid var(--line2);font-size:12px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:10px;border-radius:2px;display:inline-block;border:1px solid rgb(0 0 0/.2)}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line2)}
+.stats>div{padding:9px 12px;border-right:1px solid var(--line2)}
+.stats>div:last-child{border-right:0}
+.stats .l{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats .v{font-family:var(--mono);font-size:16px;font-weight:600;white-space:nowrap}
+.stats .v small{font-size:11.5px;color:var(--faint);font-weight:400;font-family:inherit}
+.vwarn{padding:0 12px 12px}
+.vwarn:empty{display:none}
+
+/* SVG classes */
+.sv-grid{stroke:var(--grid);stroke-width:1}
+.sv-gtx{fill:var(--gridtxt);font:11px var(--mono)}
+.sv-egl{stroke:var(--egl);stroke-width:2.5;fill:none}
+.sv-eglp{fill:var(--egl);stroke:var(--panel2);stroke-width:1.5}
+.sv-eglt{fill:var(--egl);font:11px var(--mono)}
+.sv-tpl{stroke:var(--ink);stroke-width:1.6;fill:none}
+.sv-cl{stroke:var(--cut);stroke-width:1.3;stroke-dasharray:6 4}
+.sv-lbl{font:600 11.5px var(--mono);paint-order:stroke;stroke:var(--panel2);stroke-width:3px;stroke-linejoin:round}
+.sv-acc{fill:var(--acc)}.sv-fill{fill:var(--fill)}.sv-cut{fill:var(--cut)}.sv-ink{fill:var(--ink)}.sv-mute{fill:var(--mute)}
+.sv-dim{stroke-width:1.2}
+.sv-catch{fill:var(--panel2);stroke-width:2}
+
+/* BOQ */
+.boq .cb{display:flex;flex-direction:column;gap:14px}
+.sub{font-size:13px;font-weight:600;margin:0 0 6px;display:flex;align-items:center;gap:7px}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tscroll .tbl tbody tr{cursor:default}
+.factors{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.factors .fld{width:170px}
+
+/* Toast */
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(560px,calc(100vw - 24px))}
+.toast{pointer-events:auto;background:var(--ink);color:var(--panel);border-radius:10px;padding:9px 12px 9px 14px;font-size:13px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 30px rgb(0 0 0/.3);animation:tin .2s ease-out}
+.toast button{background:none;border:1px solid color-mix(in srgb,var(--panel) 40%,transparent);color:inherit;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1180px){
+  .grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"view" "ed" "boq"}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats>div{border-bottom:1px solid var(--line2)}
+  .fg.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acts .lbl-t{display:none}
+  .fig{height:360px}
+  .hide-s{display:none}
+}
+@media print{
+  :root{color-scheme:light}
+  .top,.ed,.vbar,.no-print,.toasts{display:none!important}
+  body{background:#fff}
+  .grid{display:block}.card{box-shadow:none;break-inside:avoid;margin-bottom:12px}
+  .fig{height:380px}.stwrap{max-height:none}
+}
+</style>
 </head>
-<body class="min-h-full flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-sky-500 selection:text-white">
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol>
+  <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8l-9-5-9 5v8l9 5 9-5z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+  <symbol id="i-section" viewBox="0 0 24 24"><path d="M2 18 7 11h10l5 7"/><path d="M2 21h20"/><path d="M7 11h10v-2H7z"/></symbol>
+  <symbol id="i-down2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01M8 10h.01M12 10h.01M16 10h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+</svg>
 
-  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40 shadow-xl">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 via-indigo-500 to-rose-500 p-0.5 shadow-lg shadow-sky-500/20 flex items-center justify-center">
-          <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-            <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="3 20 8 4 16 4 21 20 3 20"></polygon>
-              <line x1="5.5" y1="9" x2="18.5" y2="9"></line>
-              <line x1="4.5" y1="14" x2="19.5" y2="14"></line>
-            </svg>
+<header class="top">
+  <div class="in">
+    <div class="brand">
+      <div class="logo"><svg class="i"><use href="#i-layers"/></svg></div>
+      <div>
+        <h1>ระบบคำนวณงานดินทางหลวง · Earthwork &amp; Pavement</h1>
+        <input id="pname" class="pname" aria-label="ชื่อโครงการ" value="">
+      </div>
+    </div>
+    <div class="acts">
+      <button class="btn" id="undoBtn" disabled title="เลิกทำ (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg><span class="lbl-t">เลิกทำ</span></button>
+      <div class="menu" id="presetMenu">
+        <button class="btn" data-menu aria-haspopup="true" aria-expanded="false"><svg class="i"><use href="#i-spark"/></svg><span class="lbl-t">ตัวอย่างโครงการ</span></button>
+        <div class="pop" role="menu">
+          <button data-preset="default"><span><b>เริ่มต้น</b><small>4 สถานี ช่วงละ 25 ม. คันทางถมต่ำ</small></span></button>
+          <button data-preset="variable_slopes"><span><b>ลาดถมแปรผันตามความสูงคันทาง</b><small>ลาดถม 1:2.5 → 1:1.5</small></span></button>
+          <button data-preset="mountain_transition"><span><b>ช่วงขยายผิวจราจร + ลาดตัดชัน</b><small>ผิวจราจร 7 → 10 ม. เปลี่ยนจากถมเป็นตัด</small></span></button>
+          <button data-preset="high_elevation"><span><b>พื้นที่สูง กม. 10+000</b><small>ระดับ ~120 ม. ไหล่ทางหินคลุก</small></span></button>
+          <button data-preset="sidehill"><span><b>ทางเลียบไหล่เขา (ตัดซ้าย–ถมขวา)</b><small>รูปตัดผสมตัดและถมในหน้าตัดเดียว</small></span></button>
+        </div>
+      </div>
+      <div class="menu" id="fileMenu">
+        <button class="btn" data-menu aria-haspopup="true" aria-expanded="false"><svg class="i"><use href="#i-down2"/></svg><span class="lbl-t">นำเข้า / ส่งออก</span></button>
+        <div class="pop" role="menu">
+          <button data-act="csv"><svg class="i"><use href="#i-grid"/></svg><span><b>ดาวน์โหลด BOQ (CSV)</b><small>เปิดใน Excel ได้ ภาษาไทยไม่เพี้ยน</small></span></button>
+          <button data-act="csvcopy"><svg class="i"><use href="#i-copy"/></svg><span><b>คัดลอก BOQ เป็นตาราง</b><small>วางลง Excel / Google Sheets ได้ทันที</small></span></button>
+          <hr>
+          <button data-act="json"><svg class="i"><use href="#i-down2"/></svg><span><b>บันทึกไฟล์โครงการ (.json)</b><small>เก็บข้อมูลทุกสถานีไว้เปิดต่อภายหลัง</small></span></button>
+          <button data-act="jsonopen"><svg class="i"><use href="#i-upl"/></svg><span><b>เปิดไฟล์โครงการ (.json)</b><small>แทนที่ข้อมูลปัจจุบัน (เลิกทำได้)</small></span></button>
+          <hr>
+          <button data-act="print"><svg class="i"><use href="#i-print"/></svg><span><b>พิมพ์รายงาน</b><small>รูปตัดสถานีปัจจุบัน + ตาราง BOQ</small></span></button>
+        </div>
+      </div>
+      <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="kpis" aria-label="สรุปปริมาณรวม">
+    <div class="kpi"><div class="l"><span class="dot" style="background:var(--cut)"></span>ดินตัดรวม</div><div class="v c-cut"><span id="kCut">0</span><span class="u">ลบ.ม.</span></div><div class="s" id="kCutS">&nbsp;</div></div>
+    <div class="kpi"><div class="l"><span class="dot" style="background:var(--fill)"></span>ดินถมสุทธิ (บดอัด)</div><div class="v c-fill"><span id="kFill">0</span><span class="u">ลบ.ม.</span></div><div class="s" id="kFillS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">ดินถมหลวม (ขนส่ง)</div><div class="v"><span id="kLoose">0</span><span class="u">ลบ.ม.</span></div><div class="s" id="kLooseS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">รถบรรทุก 10 ล้อ</div><div class="v c-ok"><span id="kTruck">0</span><span class="u">เที่ยว</span></div><div class="s" id="kTruckS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">วัสดุชั้นทาง + ไหล่ทาง</div><div class="v c-acc"><span id="kPave">0</span><span class="u">ลบ.ม.</span></div><div class="s" id="kPaveS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">ความยาวสายทาง</div><div class="v"><span id="kLen">0</span><span class="u">ม.</span></div><div class="s" id="kLenS">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <!-- LEFT: editor -->
+    <div class="ed">
+      <section class="card">
+        <div class="ch">
+          <div><h2>รายการสถานี</h2><p>คลิกแถวเพื่อเลือกสถานีที่จะแก้ไข · ใช้ปุ่ม ← → บนคีย์บอร์ดได้</p></div>
+          <button class="btn pri sm" data-act="addSta"><svg class="i"><use href="#i-plus"/></svg>เพิ่มสถานี</button>
+        </div>
+        <div class="stwrap">
+          <table class="tbl" aria-label="รายการสถานี">
+            <thead><tr><th>สถานี</th><th>DFL</th><th title="ความสูงคันทางที่แนวศูนย์กลาง = DFL − EGL">สูงถม/ลึกตัด</th><th>ผิวจราจร</th><th title="ลาดถม / ลาดตัด (ซ้าย/ขวา)">ลาด ถม | ตัด</th><th></th></tr></thead>
+            <tbody id="stBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="editor">
+        <div class="ch">
+          <div><h2>แก้ไขสถานี</h2><p id="edSub">ค่าทุกช่องมีผลกับสถานีนี้เท่านั้น</p></div>
+          <div class="stnav">
+            <button class="btn sm icon" data-act="prev" aria-label="สถานีก่อนหน้า"><svg class="i"><use href="#i-left"/></svg></button>
+            <span class="stname" id="edSta">0+000</span>
+            <button class="btn sm icon" data-act="next" aria-label="สถานีถัดไป"><svg class="i"><use href="#i-right"/></svg></button>
+            <button class="btn sm icon" data-act="delSta" aria-label="ลบสถานีนี้" title="ลบสถานีนี้"><svg class="i"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="geo" aria-selected="true">ระดับ &amp; ลาด</button>
+          <button role="tab" data-tab="pave" aria-selected="false">ชั้นทาง <span class="cnt" id="cntPave"></span></button>
+          <button role="tab" data-tab="sh" aria-selected="false">ไหล่ทาง</button>
+          <button role="tab" data-tab="egl" aria-selected="false">ดินเดิม <span class="cnt" id="cntEgl"></span></button>
+        </div>
+
+        <!-- Geometry & slopes -->
+        <div class="pane on" data-pane="geo">
+          <div class="stack">
+            <div class="fg three">
+              <div class="fld"><label for="fCh">ระยะสะสม (ม.)</label><input class="inp" id="fCh" type="number" step="1" inputmode="decimal"></div>
+              <div class="fld"><label for="fDfl">ระดับหลังทาง DFL (ม.)</label><input class="inp" id="fDfl" type="number" step="0.01" inputmode="decimal"></div>
+              <div class="fld"><label for="fCw">กว้างผิวจราจร (ม.)</label><input class="inp" id="fCw" type="number" step="0.25" min="0" inputmode="decimal"></div>
+            </div>
+            <p class="hint" style="margin-top:-4px">เปลี่ยนความกว้างผิวจราจรแล้ว ความกว้างทุกชั้นทางของสถานีนี้จะขยับตามในระยะเท่ากัน</p>
+            <div class="box">
+              <h3><span class="row" style="gap:6px"><span class="dot" style="background:var(--fill)"></span>ลาดคันถม (1 : s)</span>
+                <label class="chk"><input type="checkbox" id="lnkFill">ซ้าย = ขวา</label></h3>
+              <div class="fg">
+                <div class="fld"><label for="fFL">ด้านซ้าย</label><div class="pre"><span>1:</span><input class="inp" id="fFL" type="number" step="0.25" min="0.1" inputmode="decimal"></div></div>
+                <div class="fld"><label for="fFR">ด้านขวา</label><div class="pre"><span>1:</span><input class="inp" id="fFR" type="number" step="0.25" min="0.1" inputmode="decimal"></div></div>
+              </div>
+            </div>
+            <div class="box">
+              <h3><span class="row" style="gap:6px"><span class="dot" style="background:var(--cut)"></span>ลาดคันตัด (1 : s)</span>
+                <label class="chk"><input type="checkbox" id="lnkCut">ซ้าย = ขวา</label></h3>
+              <div class="fg">
+                <div class="fld"><label for="fCL">ด้านซ้าย</label><div class="pre"><span>1:</span><input class="inp" id="fCL" type="number" step="0.25" min="0.1" inputmode="decimal"></div></div>
+                <div class="fld"><label for="fCR">ด้านขวา</label><div class="pre"><span>1:</span><input class="inp" id="fCR" type="number" step="0.25" min="0.1" inputmode="decimal"></div></div>
+              </div>
+            </div>
+            <p class="hint" style="margin:0">1 : s หมายถึง ตั้ง 1 ส่วน ต่อ ราบ s ส่วน · โปรแกรมเลือกใช้ลาดถมหรือลาดตัดเองตามระดับดินเดิมที่ขอบไหล่ทาง</p>
+            <div class="row"><button class="btn sm" data-act="copySlopes"><svg class="i"><use href="#i-copy"/></svg>ใช้ค่าลาดนี้กับทุกสถานี</button></div>
+          </div>
+        </div>
+
+        <!-- Pavement layers -->
+        <div class="pane" data-pane="pave">
+          <div class="stack" id="layerList"></div>
+          <div class="row sb" style="margin-top:10px">
+            <button class="btn sm" data-act="addLayer"><svg class="i"><use href="#i-plus"/></svg>เพิ่มชั้น</button>
+            <button class="btn sm" data-act="copyPave"><svg class="i"><use href="#i-copy"/></svg>ใช้ชั้นทางนี้กับทุกสถานี</button>
+          </div>
+          <div class="sum" style="margin-top:10px"><span class="mute">ความหนารวมชั้นทาง (ที่เปิดใช้)</span><b class="num c-acc" id="paveThick">0.00 ม.</b></div>
+          <p class="hint">ชั้นบนสุดเริ่มที่ระดับ DFL แล้วซ้อนลงไปตามลำดับ ชั้นทางเป็นวัสดุนำเข้า จึงหักออกจากดินถม และส่วนที่จมใต้ดินเดิมนับเป็นงานขุด</p>
+        </div>
+
+        <!-- Shoulder -->
+        <div class="pane" data-pane="sh">
+          <div class="stack">
+            <div class="fld"><label for="fShMat">วัสดุไหล่ทาง</label>
+              <select class="inp" id="fShMat"></select></div>
+            <div class="fg three">
+              <div class="fld"><label for="fShL">กว้างซ้าย (ม.)</label><input class="inp" id="fShL" type="number" step="0.25" min="0" inputmode="decimal"></div>
+              <div class="fld"><label for="fShR">กว้างขวา (ม.)</label><input class="inp" id="fShR" type="number" step="0.25" min="0" inputmode="decimal"></div>
+              <div class="fld"><label for="fShT">หนา (ม.)</label><input class="inp" id="fShT" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            </div>
+            <div class="row"><button class="btn sm" data-act="shMatchTop">ตั้งความหนา = ชั้นผิวทางบนสุด</button></div>
+            <div class="sum"><span class="mute">การหักดินถม</span><b id="shStatus" class="small">–</b></div>
+            <div class="row"><button class="btn sm" data-act="copySh"><svg class="i"><use href="#i-copy"/></svg>ใช้ไหล่ทางนี้กับทุกสถานี</button></div>
+          </div>
+        </div>
+
+        <!-- Terrain -->
+        <div class="pane" data-pane="egl">
+          <div class="tlist" style="max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:10px">
+            <table class="tbl"><thead><tr><th>#</th><th>Offset (ม.) <span class="mute">−ซ้าย / +ขวา</span></th><th>ระดับดินเดิม EGL (ม.)</th><th></th></tr></thead>
+              <tbody id="eglBody"></tbody></table>
+          </div>
+          <div class="row sb" style="margin-top:10px">
+            <button class="btn sm" data-act="addEgl"><svg class="i"><use href="#i-plus"/></svg>เพิ่มจุด</button>
+            <button class="btn sm" data-act="eglFromPrev"><svg class="i"><use href="#i-copy"/></svg>คัดลอกจากสถานีก่อนหน้า</button>
+          </div>
+          <details style="margin-top:10px">
+            <summary><svg class="i"><use href="#i-upl"/></svg>วางข้อมูลสำรวจจาก Excel / ข้อความ</summary>
+            <p class="hint">หนึ่งจุดต่อบรรทัด: <span class="mono">offset, ระดับ</span> (คั่นด้วยจุลภาค ช่องว่าง หรือแท็บ) จะแทนที่จุดเดิมทั้งหมดของสถานีนี้</p>
+            <textarea class="inp" id="eglPaste" placeholder="-16, 100.20&#10;-8, 100.50&#10;0, 100.80&#10;8, 100.60&#10;16, 100.10"></textarea>
+            <div class="row" style="margin-top:6px"><button class="btn sm pri" data-act="eglApply">แทนที่จุดสำรวจ</button></div>
+          </details>
+          <p class="hint">จุดสำรวจควรครอบคลุมเกินตีนลาดทั้งสองข้าง ถ้าไม่ถึง โปรแกรมจะลากระดับจุดริมสุดออกไปในแนวราบและแจ้งเตือน</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="ch"><div><h2>ตัวคูณงานดิน &amp; การขนส่ง</h2><p>ใช้กับทุกสถานี</p></div></div>
+        <div class="cb">
+          <div class="factors">
+            <div class="fld"><label for="fSwell">ตัวคูณดินถม → ดินหลวม</label><input class="inp" id="fSwell" type="number" step="0.05" min="1" inputmode="decimal"></div>
+            <div class="fld"><label for="fTruck">ความจุรถ 10 ล้อ (ลบ.ม./เที่ยว)</label><input class="inp" id="fTruck" type="number" step="0.5" min="1" inputmode="decimal"></div>
+          </div>
+          <p class="hint">ค่าเดิม 1.20 = เผื่อดินยุบตัวจากการบดอัด 20% · ตัวคูณของวัสดุชั้นทางกำหนดตามชนิดวัสดุในตารางวัสดุด้านขวา</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT: viewer -->
+    <section class="card view">
+      <div class="vbar">
+        <div class="seg" role="group" aria-label="มุมมอง">
+          <button data-view="2d" aria-pressed="true"><svg class="i"><use href="#i-section"/></svg>รูปตัดขวาง <span class="mono" id="vSta"></span></button>
+          <button data-view="3d" aria-pressed="false"><svg class="i"><use href="#i-box"/></svg>3D ตลอดสาย</button>
+        </div>
+        <div class="vctl" id="ctl2d">
+          <label class="small mute hide-s" for="vex">ขยายแนวดิ่ง</label>
+          <select id="vex" aria-label="ขยายมาตราส่วนแนวดิ่ง"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
+          <button class="btn sm icon" data-act="zin" aria-label="ซูมเข้า"><svg class="i"><use href="#i-zin"/></svg></button>
+          <button class="btn sm icon" data-act="zout" aria-label="ซูมออก"><svg class="i"><use href="#i-zout"/></svg></button>
+          <button class="btn sm" data-act="fit"><svg class="i"><use href="#i-fit"/></svg>พอดีจอ</button>
+        </div>
+        <div class="vctl" id="ctl3d" hidden>
+          <button class="btn sm" data-act="f3sta"><svg class="i"><use href="#i-target"/></svg>สถานีนี้</button>
+          <button class="btn sm" data-act="f3all"><svg class="i"><use href="#i-fit"/></svg>ทั้งสาย</button>
+          <button class="btn sm" data-act="wire" id="wireBtn" aria-pressed="false">Wireframe</button>
+          <button class="btn sm" data-act="terr" id="terrBtn" aria-pressed="true">ผิวดินเดิม</button>
+        </div>
+      </div>
+      <div class="fig" id="fig2d">
+        <svg id="xs" aria-label="รูปตัดขวาง">
+          <defs>
+            <pattern id="pFill" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fcd34d" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="8" stroke="#d97706" stroke-width="1.4"/></pattern>
+            <pattern id="pCut" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="8" height="8" fill="#fda4af" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="8" stroke="#e11d48" stroke-width="1.4"/></pattern>
+            <pattern id="pConcrete" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#b6c2cf"/><circle cx="3" cy="3" r="1" fill="#475569"/><circle cx="7" cy="7" r="1.2" fill="#64748b"/></pattern>
+            <pattern id="pAsphalt" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#2b3442"/><circle cx="2" cy="2" r=".8" fill="#64748b"/><circle cx="5" cy="4.5" r=".6" fill="#94a3b8"/></pattern>
+            <pattern id="pSand" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fde68a"/><circle cx="2" cy="2" r=".7" fill="#ca8a04"/><circle cx="5" cy="4" r=".7" fill="#a16207"/></pattern>
+            <pattern id="pCrushed" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#cbd5e1"/><polygon points="2,2 5,1 4,5" fill="#475569"/><polygon points="8,8 11,7 9,11" fill="#334155"/></pattern>
+            <pattern id="pLaterite" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fdba74"/><circle cx="4" cy="4" r="1.3" fill="#c2410c"/></pattern>
+            <pattern id="pSelect" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#d6c7a1"/><circle cx="2" cy="6" r=".9" fill="#78603a"/><circle cx="6" cy="2" r=".9" fill="#78603a"/></pattern>
+            <pattern id="pBlock" width="10" height="6" patternUnits="userSpaceOnUse"><rect width="10" height="6" fill="#fb923c"/><path d="M0 0H10M0 0V6" stroke="#9a3412"/></pattern>
+            <pattern id="pEarth" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#d6a76b"/><circle cx="4" cy="4" r="1" fill="#92400e"/></pattern>
+            <marker id="mA" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1.5 8 5 0 8.5z" fill="context-stroke"/></marker>
+          </defs>
+          <g id="xsG"></g>
+        </svg>
+        <div class="ovl" id="xsHint">ลากเพื่อเลื่อน · ล้อเมาส์/สองนิ้วเพื่อซูม · ดับเบิลคลิกเพื่อพอดีจอ</div>
+      </div>
+      <div class="fig" id="fig3d" hidden>
+        <div class="three" id="three"></div>
+        <div class="ovl" id="threeInfo">ลากซ้ายหมุน · ลากขวาเลื่อน · ล้อเมาส์ซูม</div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="stats">
+        <div><div class="l">ดินถมรวม (Gross)</div><div class="v"><span id="sGross">0</span> <small>ตร.ม.</small></div></div>
+        <div><div class="l">หักชั้นทาง + ไหล่</div><div class="v c-acc"><span id="sDed">0</span> <small>ตร.ม.</small></div></div>
+        <div><div class="l">ดินถมสุทธิ</div><div class="v c-fill"><span id="sNet">0</span> <small>ตร.ม.</small></div></div>
+        <div><div class="l">ดินตัด (รวมขุดกล่องชั้นทาง)</div><div class="v c-cut"><span id="sCut">0</span> <small>ตร.ม.</small></div></div>
+        <div><div class="l">ตีนลาด ซ้าย | ขวา</div><div class="v" style="font-size:14px"><span id="sCatch">–</span> <small>ม.</small></div></div>
+      </div>
+      <div class="vwarn" id="vwarn"></div>
+    </section>
+
+    <!-- BOQ -->
+    <section class="card boq">
+      <div class="ch">
+        <div><h2><span class="row" style="gap:7px"><svg class="i c-ok"><use href="#i-calc"/></svg>บัญชีปริมาณงาน (BOQ)</span></h2>
+          <p>ปริมาตรระหว่างสถานีคิดแบบพื้นที่หน้าตัดเฉลี่ย (Average End Area): V = (A₁ + A₂) / 2 × L</p></div>
+        <div class="row no-print">
+          <button class="btn sm" data-act="csvcopy"><svg class="i"><use href="#i-copy"/></svg>คัดลอก</button>
+          <button class="btn sm" data-act="csv"><svg class="i"><use href="#i-down2"/></svg>CSV</button>
+        </div>
+      </div>
+      <div class="cb">
+        <div>
+          <h3 class="sub">งานดินรายช่วง</h3>
+          <div class="tscroll">
+            <table class="tbl" id="boqT">
+              <thead><tr><th>ช่วงสถานี</th><th>L (ม.)</th><th class="c-cut">ดินตัด (ลบ.ม.)</th><th class="c-fill">ดินถมสุทธิ (ลบ.ม.)</th><th>ถมหลวม (ลบ.ม.)</th><th>10 ล้อ (เที่ยว)</th><th class="c-acc">ไหล่ทาง (ลบ.ม.)</th></tr></thead>
+              <tbody id="boqBody"></tbody>
+              <tfoot id="boqFoot"></tfoot>
+            </table>
           </div>
         </div>
         <div>
-          <h1 class="text-sm sm:text-base font-bold heading-font tracking-wide text-white flex items-center gap-2">
-            Highway Earthwork &amp; Multi-Layer Pavement Suite
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-800 font-normal">DOH / DHR Standards</span>
-          </h1>
-          <p class="text-[11px] text-slate-400 hidden sm:block">คำนวณดินตัด-ดินถม (Cut &amp; Fill) หลาย Station และโครงสร้างชั้นทางแยกรายชั้น พร้อมรูปตัด 2D, โปรไฟล์, และโมเดล 3D ต่อเนื่อง</p>
+          <h3 class="sub">วัสดุชั้นทางและไหล่ทาง</h3>
+          <div class="tscroll">
+            <table class="tbl">
+              <thead><tr><th>วัสดุ</th><th>ใช้ใน</th><th>ปริมาตรบดอัด (ลบ.ม.)</th><th>ตัวคูณหลวม</th><th>ปริมาตรหลวม (ลบ.ม.)</th></tr></thead>
+              <tbody id="matBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 class="sub">พื้นที่หน้าตัดรายสถานี</h3>
+          <div class="tscroll">
+            <table class="tbl">
+              <thead><tr><th>สถานี</th><th>ถมรวม</th><th>หักชั้นทาง</th><th class="c-fill">ถมสุทธิ</th><th class="c-cut">ตัด</th><th>ตีนลาดซ้าย</th><th>ตีนลาดขวา</th></tr></thead>
+              <tbody id="secBody"></tbody>
+            </table>
+          </div>
+          <p class="hint">หน่วยพื้นที่ ตร.ม. · ตีนลาดเป็นระยะ offset จากแนวศูนย์กลาง (ม.)</p>
         </div>
       </div>
-
-      <!-- Action Buttons -->
-      <div class="flex items-center space-x-2 no-print">
-        <button onclick="window.print()" class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium transition gap-1.5 shadow-sm">
-          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-          <span class="hidden md:inline">พิมพ์รายงาน</span>
-        </button>
-        <button id="exportCsvBtn" class="inline-flex items-center px-3 py-1.5 rounded-lg border border-sky-800 bg-sky-950 hover:bg-sky-900 text-xs text-sky-300 font-medium transition gap-1.5 shadow-sm">
-          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          <span class="hidden md:inline">ส่งออก BOQ ตาม Sta. (CSV)</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full no-print">
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="p-1 rounded-lg bg-indigo-950 text-indigo-400 border border-indigo-800/60">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-        </span>
-        <span class="text-xs font-semibold text-slate-200">โหลดชุดข้อมูลโครงการตัวอย่าง (Sample Project Presets):</span>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="loadSampleProject('cut_fill_mountain')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-amber-400"></span> 1. แนวทางผ่านเนินเขา (มีทั้งดินตัดและดินถมผสมกัน)
-        </button>
-        <button type="button" onclick="loadSampleProject('high_embankment')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-sky-400"></span> 2. งานยกระดับคันทางสูง (High Fill Embankment)
-        </button>
-        <button type="button" onclick="loadSampleProject('deep_cut')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-rose-400"></span> 3. ทางตัดเปิดร่องเขา (Deep Cut Box)
-        </button>
-      </div>
-    </div>
+    </section>
   </div>
+</div>
 
-  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 w-full flex-grow flex flex-col gap-5">
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
-      <!-- LEFT COLUMN: Station Table & Layer Settings (5 cols on xl) -->
-      <div class="xl:col-span-5 flex flex-col gap-5">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+'use strict';
+// ===========================================================================
+// 1. MATERIALS
+// ===========================================================================
+const PAVE = {
+  concrete:     { name:'ผิวทางคอนกรีต (PCCP)',        pat:'pConcrete', c:0xb6c2cf, sw:'#b6c2cf', loose:1.00 },
+  asphalt:      { name:'ผิวทางแอสฟัลต์คอนกรีต (AC)', pat:'pAsphalt',  c:0x2b3442, sw:'#2b3442', loose:1.00 },
+  sand:         { name:'ทรายรองใต้แผ่น',              pat:'pSand',     c:0xfde68a, sw:'#fde68a', loose:1.20 },
+  crushed_rock: { name:'หินคลุกพื้นทาง (Base)',       pat:'pCrushed',  c:0x94a3b8, sw:'#cbd5e1', loose:1.25 },
+  laterite:     { name:'ลูกรังรองพื้นทาง (Subbase)',  pat:'pLaterite', c:0xc2410c, sw:'#fdba74', loose:1.30 },
+  selected:     { name:'วัสดุคัดเลือก (Selected Material)', pat:'pSelect', c:0xa8916a, sw:'#d6c7a1', loose:1.30 }
+};
+const SHOULDER = {
+  earth:        { name:'ดินคันทาง (ไม่หักดินถม)',   pat:'pEarth',    c:0xb7834a, sw:'#d6a76b', ded:false, loose:1.20 },
+  asphalt:      { name:'แอสฟัลต์คอนกรีต (AC)',      pat:'pAsphalt',  c:0x2b3442, sw:'#2b3442', ded:true,  loose:1.00 },
+  concrete:     { name:'คอนกรีต',                    pat:'pConcrete', c:0xb6c2cf, sw:'#b6c2cf', ded:true,  loose:1.00 },
+  crushed_rock: { name:'หินคลุก',                    pat:'pCrushed',  c:0x94a3b8, sw:'#cbd5e1', ded:true,  loose:1.25 },
+  laterite:     { name:'ลูกรัง',                     pat:'pLaterite', c:0xc2410c, sw:'#fdba74', ded:true,  loose:1.30 },
+  paving_block: { name:'บล็อกปูถนน',                 pat:'pBlock',    c:0xea580c, sw:'#fb923c', ded:true,  loose:1.00 }
+};
 
-        <!-- 1. Station Alignment Data Table -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl relative">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-7 h-7 rounded-lg bg-sky-950 text-sky-400 border border-sky-800 flex items-center justify-center text-xs font-bold font-mono">1</span>
-              <div>
-                <h2 class="text-sm font-bold text-white heading-font">ข้อมูลแนวสถานี (Station &amp; Elevation Alignment)</h2>
-                <p class="text-[11px] text-slate-400">กรอก Sta, ค่าระดับดินเดิม (EGL), ค่าระดับออกแบบ (DFL)</p>
-              </div>
-            </div>
-            <button type="button" onclick="addNewStation()" class="text-xs px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition flex items-center gap-1 shadow">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-              เพิ่ม Station
-            </button>
-          </div>
+// ===========================================================================
+// 2. HELPERS
+// ===========================================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = p => p + '_' + Math.random().toString(36).slice(2, 8);
+const num = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const f2 = (n, d = 2) => (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtSta = ch => { const neg = ch < 0; ch = Math.abs(ch); const km = Math.floor(ch / 1000 + 1e-9); const m = ch - km * 1000;
+  const ms = (Math.round(m * 100) / 100).toFixed(m % 1 ? 2 : 0).padStart(m % 1 ? 6 : 3, '0'); return (neg ? '-' : '') + km + '+' + ms; };
+const icon = id => `<svg class="i"><use href="#i-${id}"/></svg>`;
+const SVGNS = 'http://www.w3.org/2000/svg';
 
-          <!-- Global Geometry Controls for Slopes & Width -->
-          <div class="grid grid-cols-3 gap-2.5 bg-slate-950/70 p-3 rounded-xl border border-slate-800 mb-3 text-xs">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">ความกว้างทาง $W$ (ม.)</label>
-              <input type="number" id="globalWidth" value="9.00" step="0.5" min="2.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs focus:ring-1 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-[11px] text-sky-400 mb-1">ลาดคันถม $1:s_{fill}$</label>
-              <div class="relative">
-                <span class="absolute left-2 top-1.5 text-slate-500 font-mono text-xs">1:</span>
-                <input type="number" id="globalFillSlope" value="1.50" step="0.25" min="0.5" class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-6 pr-2 py-1.5 text-white font-mono text-xs focus:ring-1 focus:ring-sky-500 outline-none">
-              </div>
-            </div>
-            <div>
-              <label class="block text-[11px] text-rose-400 mb-1">ลาดคันตัด $1:s_{cut}$</label>
-              <div class="relative">
-                <span class="absolute left-2 top-1.5 text-slate-500 font-mono text-xs">1:</span>
-                <input type="number" id="globalCutSlope" value="1.00" step="0.25" min="0.25" class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-6 pr-2 py-1.5 text-white font-mono text-xs focus:ring-1 focus:ring-rose-500 outline-none">
-              </div>
-            </div>
-          </div>
+function defaultLayers(cw = 7) {
+  return [
+    { type:'concrete',     name:'ผิวจราจร คสล. (PCCP)', width:cw,       thickness:0.20 },
+    { type:'sand',         name:'ทรายหยาบรองใต้แผ่น',  width:cw,       thickness:0.05 },
+    { type:'crushed_rock', name:'หินคลุกพื้นทาง',      width:cw + 0.5, thickness:0.15 },
+    { type:'laterite',     name:'ลูกรังรองพื้นทาง',    width:cw + 1.0, thickness:0.20 }
+  ].map(l => ({ ...l, id: uid('ly'), enabled: true }));
+}
+const T = arr => arr.map(([offset, elev]) => ({ offset, elev }));
+function mk(ch, dfl, cw, fill, cut, sh, terr, layers) {
+  return { id: uid('st'), chainage: ch, dfl, carriagewayWidth: cw,
+    sideSlopeFillLeft: fill[0], sideSlopeFillRight: fill[1], sideSlopeCutLeft: cut[0], sideSlopeCutRight: cut[1],
+    shoulder: { materialKey: sh[0], widthLeft: sh[1], widthRight: sh[2], thickness: sh[3] },
+    pavementLayers: layers || defaultLayers(cw), terrain: T(terr) };
+}
 
-          <!-- Station Rows Table -->
-          <div class="overflow-x-auto custom-scrollbar max-h-[300px] border border-slate-800/80 rounded-xl bg-slate-950/40">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-950 text-[11px] text-slate-400 font-mono uppercase sticky top-0 border-b border-slate-800 z-10">
-                <tr>
-                  <th class="py-2 px-2.5">สถานี (Sta.)</th>
-                  <th class="py-2 px-2 text-right">ระยะ (ม.)</th>
-                  <th class="py-2 px-2 text-right">ดินเดิม EGL (ม.)</th>
-                  <th class="py-2 px-2 text-right">ระดับทาง DFL (ม.)</th>
-                  <th class="py-2 px-2 text-center">สภาวะ</th>
-                  <th class="py-2 px-2 text-center w-8">ลบ</th>
-                </tr>
-              </thead>
-              <tbody id="stationTableBody" class="divide-y divide-slate-800/60 font-mono">
-                <!-- Dynamically injected stations -->
-              </tbody>
-            </table>
-          </div>
-          <p class="text-[10px] text-slate-500 mt-2">* คลิกที่แถว Station เพื่อสลับให้แสดงรูปตัด 2D Cross Section ของจุดนั้น</p>
-        </div>
+// ===========================================================================
+// 3. PRESETS
+// ===========================================================================
+const PRESETS = {
+  default: () => ({ name:'ตัวอย่าง: ถนน คสล. 2 ช่องจราจร', stations: [
+    mk(0,   102.50, 7.0, [2,2],     [1.5,1.5], ['asphalt',1.5,1.5,0.20],  [[-16,100.2],[-8,100.5],[0,100.8],[8,100.6],[16,100.1]]),
+    mk(25,  102.75, 7.5, [1.75,1.75],[1.5,1.5], ['asphalt',1.75,1.75,0.20],[[-16,101.0],[-8,101.3],[0,101.6],[8,101.4],[16,100.9]]),
+    mk(50,  103.00, 8.0, [1.5,1.5], [1,1],     ['concrete',2,2,0.22],     [[-16,103.5],[-7,104.1],[0,104.3],[7,103.9],[16,103.2]],
+      [{type:'concrete',name:'ผิวจราจร คสล. (PCCP)',width:8,thickness:0.22},{type:'sand',name:'ทรายหยาบรองใต้แผ่น',width:8,thickness:0.05},
+       {type:'crushed_rock',name:'หินคลุกพื้นทาง',width:8.5,thickness:0.18},{type:'laterite',name:'ลูกรังรองพื้นทาง',width:9,thickness:0.20}]
+       .map(l => ({ ...l, id: uid('ly'), enabled: true }))),
+    mk(75,  103.25, 7.0, [2,2],     [1.5,1.5], ['asphalt',1.5,1.5,0.20],  [[-16,101.8],[-8,102.1],[0,102.3],[8,102.0],[16,101.4]])
+  ]}),
+  variable_slopes: () => ({ name:'ตัวอย่าง: ลาดถมแปรผันตามความสูงคันทาง', stations: [
+    mk(0,  102.5, 7, [2.5,2.5], [1.5,1.5], ['asphalt',1.5,1.5,0.2], [[-18,99.8],[-9,100.1],[0,100.4],[9,100.2],[18,99.7]]),
+    mk(25, 102.8, 7, [2,2],     [1.5,1.5], ['asphalt',1.5,1.5,0.2], [[-16,100.8],[-8,101.1],[0,101.3],[8,101.0],[16,100.6]]),
+    mk(50, 103.1, 7, [1.5,1.5], [1.5,1.5], ['asphalt',1.5,1.5,0.2], [[-16,101.9],[-8,102.1],[0,102.3],[8,102.0],[16,101.7]])
+  ]}),
+  mountain_transition: () => ({ name:'ตัวอย่าง: ช่วงขยายผิวจราจรและลาดตัดชัน', stations: [
+    mk(0,  100.0, 7,   [2,2],       [1,1],       ['asphalt',1.5,1.5,0.2],   [[-16,98.2],[-8,98.5],[0,98.8],[8,98.6],[16,98.1]]),
+    mk(25, 100.8, 8.5, [1.75,1.75], [0.75,0.75], ['asphalt',2,2,0.2],       [[-16,99.5],[-8,99.8],[0,100.1],[8,99.9],[16,99.3]]),
+    mk(50, 101.5, 10,  [1.5,1.5],   [0.5,0.5],   ['concrete',2.5,2.5,0.25], [[-16,102.5],[-7,102.8],[0,103.0],[7,102.7],[16,102.0]])
+  ]}),
+  high_elevation: () => ({ name:'ตัวอย่าง: พื้นที่สูง กม. 10+000', stations: [
+    mk(10000, 120.5, 7, [2,2],       [1.5,1.5], ['crushed_rock',1.5,1.5,0.2], [[-16,118.2],[-8,118.8],[0,119.0],[8,118.5],[16,117.8]]),
+    mk(10030, 121.2, 7, [1.75,1.75], [1.5,1.5], ['crushed_rock',1.5,1.5,0.2], [[-16,119.0],[-8,119.5],[0,119.8],[8,119.2],[16,118.6]]),
+    mk(10060, 122.0, 7, [1.5,1.5],   [1,1],     ['crushed_rock',1.5,1.5,0.2], [[-16,123.0],[-7,123.4],[0,123.6],[7,123.1],[16,122.3]])
+  ]}),
+  sidehill: () => ({ name:'ตัวอย่าง: ทางเลียบไหล่เขา', stations: [
+    mk(0,  250.0, 7, [2,2], [1,1], ['laterite',1.5,1.5,0.2], [[-20,254.5],[-10,252.4],[0,250.3],[10,248.0],[20,245.6]]),
+    mk(20, 250.4, 7, [2,2], [1,1], ['laterite',1.5,1.5,0.2], [[-20,255.4],[-10,253.0],[0,250.6],[10,248.1],[20,245.5]]),
+    mk(40, 250.8, 7, [2,2], [1,1], ['laterite',1.5,1.5,0.2], [[-20,256.0],[-10,253.6],[0,251.2],[10,248.9],[20,246.3]]),
+    mk(60, 251.2, 7, [2,2], [1,1], ['laterite',1.5,1.5,0.2], [[-20,255.8],[-10,253.8],[0,251.9],[10,249.9],[20,247.6]])
+  ]})
+};
 
-        <!-- 2. Multi-Layer Pavement Structure Manager -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-7 h-7 rounded-lg bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center text-xs font-bold font-mono">2</span>
-              <div>
-                <h2 class="text-sm font-bold text-white heading-font">โครงสร้างชั้นทาง (Multi-Layer Pavement)</h2>
-                <p class="text-[11px] text-slate-400">ผิวทาง คสล., ทรายหยาบ, หินคลุก, ลูกรัง</p>
-              </div>
-            </div>
-            <button type="button" onclick="addNewPavementLayer()" class="text-xs px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition flex items-center gap-1 shadow">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-              เพิ่มชั้นวัสดุ
-            </button>
-          </div>
+// ===========================================================================
+// 4. STATE (with normalisation, autosave, undo)
+// ===========================================================================
+function normStation(s) {
+  const sh = s.shoulder || {};
+  const terr = (Array.isArray(s.terrain) ? s.terrain : [])
+    .map(p => ({ offset: num(p.offset, NaN), elev: num(p.elev, NaN) }))
+    .filter(p => Number.isFinite(p.offset) && Number.isFinite(p.elev)).sort((a, b) => a.offset - b.offset);
+  const dfl = num(s.dfl, 100);
+  if (terr.length < 2) { terr.length = 0; terr.push({ offset: -15, elev: dfl - 1 }, { offset: 15, elev: dfl - 1 }); }
+  const cw = Math.max(0, num(s.carriagewayWidth, 7));
+  return {
+    id: s.id || uid('st'), chainage: num(s.chainage, 0), dfl, carriagewayWidth: cw,
+    sideSlopeFillLeft: Math.max(0.1, num(s.sideSlopeFillLeft, 2)), sideSlopeFillRight: Math.max(0.1, num(s.sideSlopeFillRight, 2)),
+    sideSlopeCutLeft: Math.max(0.1, num(s.sideSlopeCutLeft, 1.5)), sideSlopeCutRight: Math.max(0.1, num(s.sideSlopeCutRight, 1.5)),
+    shoulder: { materialKey: SHOULDER[sh.materialKey] ? sh.materialKey : 'asphalt',
+      widthLeft: Math.max(0, num(sh.widthLeft, 1.5)), widthRight: Math.max(0, num(sh.widthRight, 1.5)), thickness: Math.max(0, num(sh.thickness, 0.2)) },
+    pavementLayers: (Array.isArray(s.pavementLayers) ? s.pavementLayers : defaultLayers(cw)).map(l => {
+      const type = PAVE[l.type] ? l.type : 'crushed_rock';
+      return { id: l.id || uid('ly'), type, name: String(l.name || PAVE[type].name).slice(0, 80),
+        width: Math.max(0, num(l.width, cw)), thickness: Math.max(0, num(l.thickness, 0.1)), enabled: l.enabled !== false };
+    }),
+    terrain: terr
+  };
+}
+const STORE = 'hwEarthworkSuite.v2';
+let state, cur = 0;
+const undoStack = [];
+function setState(raw) {
+  state = {
+    name: String(raw.name || 'โครงการใหม่').slice(0, 120),
+    swell: Math.max(1, num(raw.swell, 1.2)), truck: Math.max(1, num(raw.truck, 10)),
+    stations: (raw.stations || []).map(normStation).sort((a, b) => a.chainage - b.chainage)
+  };
+  if (state.stations.length < 2) { const p = PRESETS.default(); state.stations = p.stations.map(normStation); }
+  cur = Math.min(cur, state.stations.length - 1);
+}
+function snapshot(label) {
+  undoStack.push({ label, data: clone(state), cur });
+  if (undoStack.length > 30) undoStack.shift();
+  $('undoBtn').disabled = false;
+}
+function undo() {
+  const s = undoStack.pop(); if (!s) return;
+  setState(s.data); cur = Math.min(s.cur, state.stations.length - 1);
+  $('undoBtn').disabled = !undoStack.length;
+  fullRender(); toast('เลิกทำ: ' + s.label);
+}
+let saveTimer;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }, 300); }
+const st = () => state.stations[cur];
 
-          <!-- Dynamic Layer List -->
-          <div id="layersContainer" class="space-y-2.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
-            <!-- Dynamically populated -->
-          </div>
+// ===========================================================================
+// 5. GEOMETRY ENGINE (exact piecewise-linear integration)
+// ===========================================================================
+const EPS = 1e-9;
+function eglAt(T, x) {
+  const n = T.length;
+  if (x <= T[0].offset) return T[0].elev;
+  if (x >= T[n - 1].offset) return T[n - 1].elev;
+  for (let i = 0; i < n - 1; i++) {
+    const a = T[i], b = T[i + 1];
+    if (x <= b.offset) { const d = b.offset - a.offset; return d < EPS ? b.elev : a.elev + (x - a.offset) / d * (b.elev - a.elev); }
+  }
+  return T[n - 1].elev;
+}
 
-          <!-- Material Shrinkage and Truck Setup -->
-          <div class="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-3 gap-2.5 text-xs">
-            <div>
-              <label class="block text-[10px] text-slate-400">ยุบตัวดินถม (Fill Factor)</label>
-              <input type="number" id="shrinkageFill" value="1.25" step="0.05" min="1.0" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sky-400 font-mono text-xs">
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400">พองตัวดินขุด (Swell Cut)</label>
-              <input type="number" id="swellCut" value="1.20" step="0.05" min="1.0" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-rose-400 font-mono text-xs">
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400">จุรถ 10 ล้อ (ลบ.ม./เที่ยว)</label>
-              <input type="number" id="truckCapacity" value="10.0" step="0.5" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-amber-300 font-mono text-xs">
-            </div>
-          </div>
-        </div>
+/* Exact catch point (toe of fill / top of cut) for one side.
+   Hinge = edge of shoulder at DFL. Cut or fill is decided by ground at the hinge. */
+function catchPoint(s, hw, sign) {
+  const T = s.terrain, dfl = s.dfl, x0 = sign * hw, e0 = eglAt(T, x0);
+  const sFill = sign > 0 ? s.sideSlopeFillRight : s.sideSlopeFillLeft;
+  const sCut  = sign > 0 ? s.sideSlopeCutRight  : s.sideSlopeCutLeft;
+  if (Math.abs(e0 - dfl) < 1e-6) return { offset: x0, elev: dfl, isCut: false, slope: sFill, extrap: false };
+  const isCut = e0 > dfl, slope = isCut ? sCut : sFill, k = (isCut ? 1 : -1) / slope;
+  const f = d => dfl + k * d - eglAt(T, x0 + sign * d);   // line − ground
+  const ds = T.map(p => (p.offset - x0) * sign).filter(d => d > EPS).sort((a, b) => a - b);
+  let dPrev = 0, fPrev = dfl - e0;
+  for (const d of ds) {
+    const fd = f(d);
+    if (fPrev * fd <= 0) {
+      const dc = dPrev + (fPrev / (fPrev - fd)) * (d - dPrev);
+      return { offset: x0 + sign * dc, elev: dfl + k * dc, isCut, slope, extrap: false };
+    }
+    dPrev = d; fPrev = fd;
+  }
+  // Beyond the last survey point the ground is held level.
+  const eEnd = eglAt(T, sign * 1e9), dc = Math.max(dPrev, (eEnd - dfl) / k);
+  return { offset: x0 + sign * dc, elev: dfl + k * dc, isCut, slope, extrap: true };
+}
 
+// Positive / negative area of a linear function between xa..xb.
+function posNeg(w, a, b) {
+  if (w <= 0) return [0, 0];
+  if (a >= 0 && b >= 0) return [(a + b) / 2 * w, 0];
+  if (a <= 0 && b <= 0) return [0, -(a + b) / 2 * w];
+  const t = a / (a - b) * w;
+  return a > 0 ? [a * t / 2, -b * (w - t) / 2] : [b * (w - t) / 2, -a * t / 2];
+}
+// Area of {yb<y<yt, y>ground(x)} for x in xa..xb, ground linear from ea to eb.
+function areaAbove(xa, xb, ea, eb, yb, yt) {
+  const h = yt - yb, w = xb - xa; if (h <= 0 || w <= 0) return 0;
+  const g = e => Math.min(h, Math.max(0, yt - e));
+  const ts = [0, 1];
+  for (const c of [yb, yt]) if ((ea - c) * (eb - c) < 0) ts.push((c - ea) / (eb - ea));
+  ts.sort((a, b) => a - b);
+  let A = 0;
+  for (let i = 0; i < ts.length - 1; i++) {
+    const e1 = ea + (eb - ea) * ts[i], e2 = ea + (eb - ea) * ts[i + 1];
+    A += (g(e1) + g(e2)) / 2 * (ts[i + 1] - ts[i]) * w;
+  }
+  return A;
+}
+
+function computeSection(s) {
+  const sh = s.shoulder, mat = SHOULDER[sh.materialKey];
+  const hwC = s.carriagewayWidth / 2; // carriageway is centred on CL
+  const xL = -(hwC + sh.widthLeft), xR = hwC + sh.widthRight; // edges of shoulders (hinges)
+  const warn = [];
+  const L = catchPoint(s, -xL, -1), R = catchPoint(s, xR, 1);
+  if (L.extrap) warn.push(`ข้อมูลดินเดิมด้านซ้ายไม่ถึงตีนลาด (ตีนลาดอยู่ที่ ${f2(L.offset)} ม.)`);
+  if (R.extrap) warn.push(`ข้อมูลดินเดิมด้านขวาไม่ถึงตีนลาด (ตีนลาดอยู่ที่ ${f2(R.offset)} ม.)`);
+
+  const top = x => x < xL ? s.dfl + (xL - x) / (xL - L.offset || 1) * (L.elev - s.dfl)
+                : x > xR ? s.dfl + (x - xR) / (R.offset - xR || 1) * (R.elev - s.dfl) : s.dfl;
+  const xs = [...new Set([L.offset, xL, xR, R.offset, ...s.terrain.map(p => p.offset)])]
+    .filter(x => x >= L.offset - EPS && x <= R.offset + EPS).sort((a, b) => a - b);
+
+  // Profile points with sign-change splits (used for drawing and areas)
+  const prof = [];
+  let grossFill = 0, grossCut = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i], p = { x, t: top(x), g: eglAt(s.terrain, x) };
+    if (i > 0) {
+      const q = prof[prof.length - 1], da = q.t - q.g, db = p.t - p.g;
+      const [pf, pc] = posNeg(x - q.x, da, db); grossFill += pf; grossCut += pc;
+      if (da * db < 0) { const xm = q.x + da / (da - db) * (x - q.x); prof.push({ x: xm, t: top(xm), g: top(xm) }); }
+    }
+    prof.push(p);
+  }
+
+  // Structure: pavement layers stacked from DFL down, plus deducted shoulders.
+  const rects = []; let y = s.dfl, maxW = 0;
+  s.pavementLayers.forEach(l => {
+    if (!l.enabled || l.thickness <= 0 || l.width <= 0) return;
+    const hwL = l.width / 2; maxW = Math.max(maxW, l.width);
+    rects.push({ x1: Math.max(-hwL, xL), x2: Math.min(hwL, xR), y1: y - l.thickness, y2: y, kind: 'pave', type: l.type, layer: l });
+    y -= l.thickness;
+  });
+  if (maxW > xR - xL + 1e-6) warn.push(`ชั้นทางกว้าง ${f2(maxW)} ม. เกินความกว้างหลังคันทาง ${f2(xR - xL)} ม. — ส่วนเกินไม่ถูกนำมาคิด`);
+  const shRects = [];
+  if (sh.thickness > 0) {
+    if (sh.widthLeft > 0) shRects.push({ x1: xL, x2: -hwC, y1: s.dfl - sh.thickness, y2: s.dfl, kind: 'sh' });
+    if (sh.widthRight > 0) shRects.push({ x1: hwC, x2: xR, y1: s.dfl - sh.thickness, y2: s.dfl, kind: 'sh' });
+  }
+  const dedRects = mat.ded ? rects.concat(shRects) : rects;
+
+  // Union of structure rectangles split into above / below original ground.
+  let strAbove = 0, strBelow = 0;
+  if (dedRects.length) {
+    const bx = [...new Set([...dedRects.flatMap(r => [r.x1, r.x2]), ...s.terrain.map(p => p.offset)])].sort((a, b) => a - b);
+    for (let i = 0; i < bx.length - 1; i++) {
+      const xa = bx[i], xb = bx[i + 1], mid = (xa + xb) / 2; if (xb - xa < EPS) continue;
+      const iv = dedRects.filter(r => r.x1 <= mid && r.x2 >= mid).map(r => [r.y1, r.y2]).sort((a, b) => a[0] - b[0]);
+      if (!iv.length) continue;
+      const merged = [iv[0].slice()];
+      for (const [a, b] of iv.slice(1)) { const m = merged[merged.length - 1]; if (a <= m[1] + EPS) m[1] = Math.max(m[1], b); else merged.push([a, b]); }
+      const ea = eglAt(s.terrain, xa), eb = eglAt(s.terrain, xb);
+      for (const [yb, yt] of merged) { const a = areaAbove(xa, xb, ea, eb, yb, yt); strAbove += a; strBelow += (yt - yb) * (xb - xa) - a; }
+    }
+  }
+  const netFill = Math.max(0, grossFill - strAbove);
+  const cut = grossCut + strBelow;
+
+  // Material areas (for volumes)
+  const paveArea = {};
+  rects.forEach(r => { paveArea[r.type] = (paveArea[r.type] || 0) + (r.x2 - r.x1) * (r.y2 - r.y1); });
+  const shArea = (sh.widthLeft + sh.widthRight) * sh.thickness;
+
+  return { L, R, xL, xR, hwC, prof, grossFill, grossCut, strAbove, strBelow, netFill, cut,
+    rects, shRects, mat, paveArea, shArea, warn, cl: eglAt(s.terrain, 0) };
+}
+
+function computeAll() {
+  const S = state.stations, secs = S.map(computeSection);
+  const iv = []; let tCut = 0, tFill = 0, tSh = 0, tTrips = 0;
+  const matVol = {}; // key -> {name, vol, loose, where}
+  const addMat = (key, name, where, v, loose) => { const m = matVol[key] || (matVol[key] = { name, where, vol: 0, loose }); m.vol += v; };
+  for (let i = 0; i < S.length - 1; i++) {
+    const a = secs[i], b = secs[i + 1], L = Math.abs(S[i + 1].chainage - S[i].chainage);
+    const cutV = (a.cut + b.cut) / 2 * L, fillV = (a.netFill + b.netFill) / 2 * L;
+    const loose = fillV * state.swell, trips = Math.ceil(loose / state.truck - 1e-9);
+    // shoulder material (earth shoulders are already part of the fill)
+    const shA = a.mat.ded ? a.shArea : 0, shB = b.mat.ded ? b.shArea : 0, shV = (shA + shB) / 2 * L;
+    const keys = new Set([...Object.keys(a.paveArea), ...Object.keys(b.paveArea)]);
+    keys.forEach(k => addMat('p:' + k, PAVE[k].name, 'ชั้นทาง', ((a.paveArea[k] || 0) + (b.paveArea[k] || 0)) / 2 * L, PAVE[k].loose));
+    const ka = S[i].shoulder.materialKey, kb = S[i + 1].shoulder.materialKey;
+    if (ka === kb) { if (SHOULDER[ka].ded) addMat('s:' + ka, SHOULDER[ka].name, 'ไหล่ทาง', shV, SHOULDER[ka].loose); }
+    else {
+      if (SHOULDER[ka].ded) addMat('s:' + ka, SHOULDER[ka].name, 'ไหล่ทาง', shA / 2 * L, SHOULDER[ka].loose);
+      if (SHOULDER[kb].ded) addMat('s:' + kb, SHOULDER[kb].name, 'ไหล่ทาง', shB / 2 * L, SHOULDER[kb].loose);
+    }
+    tCut += cutV; tFill += fillV; tSh += shV; tTrips += trips;
+    iv.push({ from: S[i].chainage, to: S[i + 1].chainage, L, cutV, fillV, loose, trips, shV });
+  }
+  const mats = Object.values(matVol).filter(m => m.vol > 1e-9).map(m => ({ ...m, looseVol: m.vol * m.loose }));
+  const len = S[S.length - 1].chainage - S[0].chainage;
+  const dup = S.some((s, i) => i && Math.abs(s.chainage - S[i - 1].chainage) < 1e-6);
+  return { secs, iv, tCut, tFill, tSh, tLoose: tFill * state.swell, tTrips, mats, len, dup,
+    tPave: mats.reduce((s, m) => s + m.vol, 0) };
+}
+
+// ===========================================================================
+// 6. RENDER: KPI, station table, BOQ
+// ===========================================================================
+let Q = null;
+function renderOutputs() {
+  Q = computeAll();
+  $('kCut').textContent = f2(Q.tCut); $('kFill').textContent = f2(Q.tFill);
+  $('kLoose').textContent = f2(Q.tLoose); $('kTruck').textContent = Q.tTrips.toLocaleString('en-US');
+  $('kPave').textContent = f2(Q.tPave); $('kLen').textContent = f2(Q.len);
+  const bal = Q.tFill - Q.tCut;
+  $('kCutS').textContent = bal >= 0 ? `ถมมากกว่าตัด ${f2(bal)} ลบ.ม.` : `ตัดมากกว่าถม ${f2(-bal)} ลบ.ม.`;
+  $('kFillS').textContent = 'หักชั้นทาง/ไหล่ทางแล้ว';
+  $('kLooseS').textContent = `ตัวคูณ ${f2(state.swell)}`;
+  $('kTruckS').textContent = `${f2(state.truck, 1)} ลบ.ม./เที่ยว`;
+  $('kPaveS').textContent = `${Q.mats.length} รายการวัสดุ`;
+  const S = state.stations;
+  $('kLenS').textContent = `${S.length} สถานี · ${fmtSta(S[0].chainage)} – ${fmtSta(S[S.length - 1].chainage)}`;
+
+  // Station table
+  $('stBody').innerHTML = S.map((s, i) => {
+    const sec = Q.secs[i], h = s.dfl - sec.cl;
+    const fl = s.sideSlopeFillLeft === s.sideSlopeFillRight ? f2(s.sideSlopeFillLeft, 2).replace(/\.?0+$/, '') : `${+s.sideSlopeFillLeft.toFixed(2)}/${+s.sideSlopeFillRight.toFixed(2)}`;
+    const ct = s.sideSlopeCutLeft === s.sideSlopeCutRight ? f2(s.sideSlopeCutLeft, 2).replace(/\.?0+$/, '') : `${+s.sideSlopeCutLeft.toFixed(2)}/${+s.sideSlopeCutRight.toFixed(2)}`;
+    const w = sec.warn.length ? `<svg class="i wicon" aria-label="มีคำเตือน"><use href="#i-warn"/></svg>` : '';
+    return `<tr data-sel="${i}" class="${i === cur ? 'sel' : ''}" tabindex="0"><td>${fmtSta(s.chainage)} ${w}</td><td>${f2(s.dfl, 3)}</td>
+      <td><span class="tag ${h >= 0 ? 'f' : 'c'}">${h >= 0 ? '▲' : '▼'} ${f2(Math.abs(h))}</span></td><td>${f2(s.carriagewayWidth)}</td>
+      <td><span class="c-fill">${fl}</span> | <span class="c-cut">${ct}</span></td>
+      <td><button class="btn ghost sm icon" data-del="${i}" aria-label="ลบสถานี ${fmtSta(s.chainage)}" title="ลบ">${icon('trash')}</button></td></tr>`;
+  }).join('');
+
+  // BOQ intervals
+  $('boqBody').innerHTML = Q.iv.map(r => `<tr><td>${fmtSta(r.from)} → ${fmtSta(r.to)}</td><td>${f2(r.L)}</td>
+    <td class="c-cut">${f2(r.cutV)}</td><td class="c-fill">${f2(r.fillV)}</td><td>${f2(r.loose)}</td><td>${r.trips.toLocaleString('en-US')}</td><td class="c-acc">${f2(r.shV)}</td></tr>`).join('');
+  $('boqFoot').innerHTML = `<tr><td>รวมตลอดสายทาง</td><td>${f2(Q.len)}</td><td class="c-cut">${f2(Q.tCut)}</td><td class="c-fill">${f2(Q.tFill)}</td>
+    <td>${f2(Q.tLoose)}</td><td>${Q.tTrips.toLocaleString('en-US')}</td><td class="c-acc">${f2(Q.tSh)}</td></tr>`;
+  $('matBody').innerHTML = Q.mats.length ? Q.mats.map(m => `<tr><td style="font-family:inherit">${esc(m.name)}</td><td style="font-family:inherit" class="mute">${m.where}</td>
+    <td>${f2(m.vol)}</td><td>${f2(m.loose)}</td><td>${f2(m.looseVol)}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="mute" style="font-family:inherit;text-align:center">ยังไม่มีชั้นทางที่เปิดใช้</td></tr>`;
+  $('secBody').innerHTML = S.map((s, i) => { const c = Q.secs[i]; return `<tr data-sel="${i}" class="${i === cur ? 'sel' : ''}" style="cursor:pointer"><td>${fmtSta(s.chainage)}</td>
+    <td>${f2(c.grossFill)}</td><td>${f2(c.strAbove)}</td><td class="c-fill">${f2(c.netFill)}</td><td class="c-cut">${f2(c.cut)}</td>
+    <td>${f2(c.L.offset)} <span class="mute">${c.L.isCut ? 'ตัด' : 'ถม'}</span></td><td>${f2(c.R.offset)} <span class="mute">${c.R.isCut ? 'ตัด' : 'ถม'}</span></td></tr>`; }).join('');
+
+  // Section stats for current station
+  const c = Q.secs[cur];
+  $('sGross').textContent = f2(c.grossFill); $('sDed').textContent = '−' + f2(c.strAbove);
+  $('sNet').textContent = f2(c.netFill); $('sCut').textContent = f2(c.cut);
+  $('sCatch').textContent = `${f2(c.L.offset)} | ${f2(c.R.offset)}`;
+  const warns = [...c.warn]; if (Q.dup) warns.push('มีสถานีที่ระยะสะสมซ้ำกัน ช่วงนั้นจะมีความยาว 0 ม.');
+  $('vwarn').innerHTML = warns.length ? `<ul class="warns">${warns.map(w => `<li>${icon('warn')}<span>${esc(w)}</span></li>`).join('')}</ul>` : '';
+  renderLegend(c);
+}
+
+function renderLegend(c) {
+  const s = st(), used = [...new Set(s.pavementLayers.filter(l => l.enabled).map(l => l.type))];
+  const sw = (bg) => `<i style="background:${bg}"></i>`;
+  $('legend').innerHTML = [
+    `<span>${sw('#fcd34d')}ดินถม</span>`, `<span>${sw('#fda4af')}ดินตัด</span>`,
+    ...used.map(t => `<span>${sw(PAVE[t].sw)}${esc(PAVE[t].name)}</span>`),
+    `<span>${sw(c.mat.sw)}ไหล่ทาง: ${esc(c.mat.name)}</span>`,
+    `<span><i style="background:var(--egl);height:3px;border:0"></i>ดินเดิม (EGL)</span>`
+  ].join('');
+}
+
+// ===========================================================================
+// 7. EDITOR (current station)
+// ===========================================================================
+function renderEditor() {
+  const s = st();
+  $('edSta').textContent = fmtSta(s.chainage); $('vSta').textContent = fmtSta(s.chainage);
+  $('edSub').textContent = `สถานีที่ ${cur + 1} จาก ${state.stations.length} · ค่าทุกช่องมีผลกับสถานีนี้เท่านั้น`;
+  const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+  set('fCh', s.chainage); set('fDfl', s.dfl.toFixed(3)); set('fCw', s.carriagewayWidth.toFixed(2));
+  set('fFL', s.sideSlopeFillLeft.toFixed(2)); set('fFR', s.sideSlopeFillRight.toFixed(2));
+  set('fCL', s.sideSlopeCutLeft.toFixed(2)); set('fCR', s.sideSlopeCutRight.toFixed(2));
+  $('lnkFill').checked = s.sideSlopeFillLeft === s.sideSlopeFillRight;
+  $('lnkCut').checked = s.sideSlopeCutLeft === s.sideSlopeCutRight;
+  renderLayers(); renderShoulder(); renderTerrain();
+  $('pname').value = state.name; $('fSwell').value = state.swell; $('fTruck').value = state.truck;
+  document.querySelector('[data-act=prev]').disabled = cur === 0;
+  document.querySelector('[data-act=next]').disabled = cur === state.stations.length - 1;
+}
+function renderLayers() {
+  const s = st(), L = s.pavementLayers;
+  $('cntPave').textContent = L.filter(l => l.enabled).length;
+  $('layerList').innerHTML = L.length ? L.map((l, i) => `
+    <div class="layer ${l.enabled ? '' : 'off'}" data-li="${i}">
+      <div class="hd">
+        <span class="sw" style="background:${PAVE[l.type].sw}"></span>
+        <input class="nm" data-lf="name" value="${esc(l.name)}" aria-label="ชื่อชั้นทาง">
+        <button class="btn ghost sm icon" data-la="up" ${i ? '' : 'disabled'} aria-label="เลื่อนขึ้น">${icon('up')}</button>
+        <button class="btn ghost sm icon" data-la="down" ${i < L.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">${icon('down')}</button>
+        <button class="btn ghost sm icon" data-la="toggle" aria-label="${l.enabled ? 'ปิดชั้นนี้' : 'เปิดชั้นนี้'}" title="${l.enabled ? 'ปิดชั้นนี้ (ไม่นำมาคิด)' : 'เปิดใช้ชั้นนี้'}">${icon(l.enabled ? 'eye' : 'eyeoff')}</button>
+        <button class="btn ghost sm icon" data-la="del" aria-label="ลบชั้นนี้">${icon('x')}</button>
       </div>
-
-      <div class="xl:col-span-7 flex flex-col gap-5">
-
-        <!-- Visualizer Card: 2D Section / Longitudinal Profile / 3D Scene -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
-          <!-- View Navigation Tabs -->
-          <div class="bg-slate-950 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
-              <button id="viewTab2dBtn" onclick="switchVisualTab('2d')" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium transition shadow flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 12h16"/></svg>
-                รูปตัดขวาง 2D (<span id="activeSectionBadge">Sta. 0+000</span>)
-              </button>
-              <button id="viewTabProfileBtn" onclick="switchVisualTab('profile')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white font-medium transition flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
-                รูปแนวตั้ง Profile (EGL vs DFL)
-              </button>
-              <button id="viewTab3dBtn" onclick="switchVisualTab('3d')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white font-medium transition flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
-                แบบจำลอง 3D ตลอดสายทาง
-              </button>
-            </div>
-
-            <!-- 2D Canvas Controls -->
-            <div id="controls2d" class="flex items-center gap-1.5">
-              <button onclick="zoom2D(1.2)" title="ซูมเข้า" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-              </button>
-              <button onclick="zoom2D(0.8)" title="ซูมออก" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
-              </button>
-              <button onclick="reset2DView()" title="รีเซ็ตมุมมอง" class="px-2 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-                Reset
-              </button>
-            </div>
-
-            <!-- 3D Controls -->
-            <div id="controls3d" class="hidden flex items-center gap-1.5">
-              <button id="explode3dBtn" onclick="toggleExplode3D()" class="px-2.5 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">
-                ระเบิดชั้น (Explode)
-              </button>
-              <button id="wireframe3dBtn" onclick="toggleWireframe3D()" class="px-2.5 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                โครงลวด (Wireframe)
-              </button>
-              <button onclick="reset3DCamera()" class="px-2 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-                Reset Cam
-              </button>
-            </div>
-          </div>
-
-          <!-- 1. 2D Cross-Section SVG Viewport -->
-          <div id="viewport2D" class="relative w-full h-[420px] bg-slate-950 overflow-hidden select-none">
-            <div class="absolute top-2 left-3 z-10 text-[10px] text-slate-400 bg-slate-900/80 backdrop-blur px-2.5 py-1 rounded-md border border-slate-800 pointer-events-none">
-              🔍 เลื่อนเมาส์เพื่อ Zoom / คลิกค้างลากเพื่อ Pan หน้าตัด
-            </div>
-
-            <svg id="crossSectionSvg" class="w-full h-full svg-canvas" preserveAspectRatio="xMidYMid meet">
-              <defs>
-                <!-- Material Hatches -->
-                <pattern id="patConcrete" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="10" stroke="#94a3b8" stroke-width="1.5"/>
-                  <circle cx="5" cy="5" r="1.2" fill="#cbd5e1"/>
-                </pattern>
-                <pattern id="patSand" width="8" height="8" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="0.8" fill="#fbbf24"/>
-                  <circle cx="6" cy="6" r="0.8" fill="#f59e0b"/>
-                </pattern>
-                <pattern id="patCrushedRock" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-                  <polygon points="2,2 6,1 4,6" fill="#64748b"/>
-                  <polygon points="8,8 11,9 10,12" fill="#94a3b8"/>
-                </pattern>
-                <pattern id="patLaterite" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-                  <line x1="0" y1="0" x2="10" y2="0" stroke="#ea580c" stroke-width="1.8"/>
-                  <line x1="0" y1="5" x2="10" y2="5" stroke="#f97316" stroke-width="0.8" stroke-dasharray="2 2"/>
-                </pattern>
-                <pattern id="patFill" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="14" y2="0" stroke="#0ea5e9" stroke-width="1.5"/>
-                  <line x1="0" y1="7" x2="14" y2="7" stroke="#38bdf8" stroke-width="0.8" stroke-dasharray="2 2"/>
-                </pattern>
-                <pattern id="patCut" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-                  <line x1="0" y1="0" x2="14" y2="0" stroke="#ef4444" stroke-width="1.5"/>
-                  <line x1="0" y1="7" x2="14" y2="7" stroke="#f87171" stroke-width="0.8" stroke-dasharray="2 2"/>
-                </pattern>
-                <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8"/>
-                </marker>
-                <marker id="arrowRose" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#f87171"/>
-                </marker>
-              </defs>
-              <g id="svgViewport">
-                <!-- Injected via render2DCrossSection() -->
-              </g>
-            </svg>
-
-            <!-- Legend Overlay -->
-            <div id="sectionLegend" class="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-center gap-2 pointer-events-none text-[11px] bg-slate-900/90 py-1 px-3 rounded-xl border border-slate-800">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
-
-          <!-- 2. Longitudinal Profile Viewport -->
-          <div id="viewportProfile" class="relative w-full h-[420px] bg-slate-950 hidden overflow-hidden p-3">
-            <svg id="profileSvg" class="w-full h-full" preserveAspectRatio="xMidYMid meet">
-              <g id="profileViewport">
-                <!-- Longitudinal profile chart -->
-              </g>
-            </svg>
-          </div>
-
-          <!-- 3. 3D WebGL Three.js Viewport -->
-          <div id="viewport3D" class="relative w-full h-[420px] bg-slate-950 hidden overflow-hidden">
-            <div id="webglContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
-            <div class="absolute top-2 left-3 text-[10px] text-slate-400 bg-slate-900/80 backdrop-blur px-2.5 py-1 rounded-md border border-slate-800 pointer-events-none">
-              🖱️ คลิกซ้ายหมุนรอบทิศ 360° | คลิกขวาแพน | สกอร์เมาส์ซูม
-            </div>
-          </div>
-
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div>
-              <h3 class="text-sm sm:text-base font-bold text-white heading-font flex items-center gap-2">
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                สรุปปริมาณงานดินตัด-ดินถม และชั้นทางรายช่วง (Earthwork &amp; Pavement BOQ)
-              </h3>
-              <p class="text-[11px] text-slate-400">คำนวณตามวิธี Average End Area Method ($V = \frac{A_1 + A_2}{2} \times L$)</p>
-            </div>
-          </div>
-
-          <!-- Summary Metric Cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div class="p-2.5 bg-rose-950/20 border border-rose-900/50 rounded-xl">
-              <span class="text-[10px] text-rose-400 block uppercase font-mono">ปริมาตรดินขุดแน่น (Total Cut)</span>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span id="metricTotalCutCompacted" class="text-lg font-bold text-rose-300 font-mono">0.00</span>
-                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-sky-950/20 border border-sky-900/50 rounded-xl">
-              <span class="text-[10px] text-sky-400 block uppercase font-mono">ปริมาตรดินถมแน่น (Total Fill)</span>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span id="metricTotalFillCompacted" class="text-lg font-bold text-sky-300 font-mono">0.00</span>
-                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-amber-950/20 border border-amber-900/50 rounded-xl">
-              <span class="text-[10px] text-amber-400 block uppercase font-mono">ดินถมหลวมจัดซื้อ (Loose Fill)</span>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span id="metricTotalFillLoose" class="text-lg font-bold text-amber-300 font-mono">0.00</span>
-                <span class="text-[10px] text-slate-400">ลบ.ม.</span>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-slate-950/60 border border-slate-800 rounded-xl">
-              <span class="text-[10px] text-emerald-400 block uppercase font-mono">ประเมินเที่ยวรถ 10 ล้อ</span>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span id="metricTotalTrucks" class="text-lg font-bold text-emerald-300 font-mono">0</span>
-                <span class="text-[10px] text-slate-400">เที่ยว</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- BOQ Station by Station Table -->
-          <div class="overflow-x-auto custom-scrollbar border border-slate-800 rounded-xl">
-            <table class="w-full text-left text-xs text-slate-300">
-              <thead class="bg-slate-950 text-[11px] text-slate-400 border-b border-slate-800 uppercase font-mono">
-                <tr>
-                  <th class="py-2.5 px-3">ช่วงสถานี (Station Interval)</th>
-                  <th class="py-2.5 px-2 text-right">ระยะ L (ม.)</th>
-                  <th class="py-2.5 px-2 text-right text-rose-400">พท.ตัดเฉลี่ย (ตร.ม.)</th>
-                  <th class="py-2.5 px-2 text-right text-rose-400">ดินตัดแน่น (ลบ.ม.)</th>
-                  <th class="py-2.5 px-2 text-right text-sky-400">พท.ถมเฉลี่ย (ตร.ม.)</th>
-                  <th class="py-2.5 px-2 text-right text-sky-400">ดินถมแน่น (ลบ.ม.)</th>
-                  <th class="py-2.5 px-2 text-right text-amber-300 font-bold">ดินถมหลวม (ลบ.ม.)</th>
-                  <th class="py-2.5 px-3 text-right">รถ 10 ล้อ (เที่ยว)</th>
-                </tr>
-              </thead>
-              <tbody id="earthworkTableBody" class="divide-y divide-slate-800/60 bg-slate-900/40 font-mono">
-                <!-- Injected via JavaScript -->
-              </tbody>
-              <tfoot class="bg-slate-950 font-semibold text-slate-200 border-t border-slate-700 text-xs">
-                <tr>
-                  <td class="py-2.5 px-3 font-bold" colspan="3">รวมทั้งสิ้น (Total Volumes)</td>
-                  <td id="tfootCutTotal" class="py-2.5 px-2 text-right font-mono text-rose-400 font-bold">-</td>
-                  <td class="py-2.5 px-2 text-right font-mono text-slate-400">-</td>
-                  <td id="tfootFillTotal" class="py-2.5 px-2 text-right font-mono text-sky-400 font-bold">-</td>
-                  <td id="tfootFillLooseTotal" class="py-2.5 px-2 text-right font-mono text-amber-300 font-bold">-</td>
-                  <td id="tfootTrucksTotal" class="py-2.5 px-3 text-right font-mono text-emerald-300 font-bold">-</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-
-          <!-- Pavement Layers Volume Breakdown -->
-          <div class="mt-2">
-            <h4 class="text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-              ปริมาตรวัสดุโครงสร้างชั้นทางรวมตลอดสายทาง (Pavement Structure Quantities)
-            </h4>
-            <div id="pavementSummaryBadges" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
-
-        </div>
-
+      <div class="fg">
+        <div><span class="lbl">วัสดุ</span><select class="inp" data-lf="type">${Object.entries(PAVE).map(([k, v]) => `<option value="${k}" ${k === l.type ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
+        <div><span class="lbl">กว้าง (ม.)</span><input class="inp" data-lf="width" type="number" step="0.25" min="0" value="${l.width}" inputmode="decimal"></div>
+        <div><span class="lbl">หนา (ม.)</span><input class="inp" data-lf="thickness" type="number" step="0.01" min="0" value="${l.thickness}" inputmode="decimal"></div>
       </div>
+    </div>`).join('') : `<p class="mute small" style="text-align:center;margin:8px 0">ยังไม่มีชั้นทาง กด “เพิ่มชั้น”</p>`;
+  updatePaveThick();
+}
+function updatePaveThick() { $('paveThick').textContent = f2(st().pavementLayers.filter(l => l.enabled).reduce((a, l) => a + l.thickness, 0)) + ' ม.'; }
+function renderShoulder() {
+  const sh = st().shoulder, m = SHOULDER[sh.materialKey];
+  $('fShMat').value = sh.materialKey;
+  const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+  set('fShL', sh.widthLeft.toFixed(2)); set('fShR', sh.widthRight.toFixed(2)); set('fShT', sh.thickness.toFixed(2));
+  $('shStatus').textContent = m.ded ? 'หักวัสดุไหล่ทางออกจากดินถม' : 'นับเป็นดินถมคันทาง (ไม่หัก)';
+  $('shStatus').className = 'small ' + (m.ded ? 'c-acc' : 'mute');
+}
+function renderTerrain() {
+  const s = st();
+  $('cntEgl').textContent = s.terrain.length;
+  $('eglBody').innerHTML = s.terrain.map((p, i) => `<tr data-ti="${i}"><td class="mute">${i + 1}</td>
+    <td><input class="inp" data-tf="offset" type="number" step="0.5" value="${p.offset}" inputmode="decimal" aria-label="offset จุด ${i + 1}"></td>
+    <td><input class="inp" data-tf="elev" type="number" step="0.01" value="${p.elev}" inputmode="decimal" aria-label="ระดับจุด ${i + 1}" style="color:var(--egl)"></td>
+    <td><button class="btn ghost sm icon" data-tdel="${i}" ${s.terrain.length > 2 ? '' : 'disabled'} aria-label="ลบจุด ${i + 1}">${icon('x')}</button></td></tr>`).join('');
+}
 
-    </div>
-  </main>
+// ===========================================================================
+// 8. 2D CROSS-SECTION (SVG, auto-fit, zoom about cursor, touch)
+// ===========================================================================
+const view = { zoom: 1, px: 0, py: 0, vex: 1 };
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e); return e;
+}
+function niceStep(range, target) { const raw = range / target, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p; }
+function drawSection() {
+  if (!Q) return;
+  const svg = $('xs'), G = $('xsG'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  G.innerHTML = '';
+  const s = st(), c = Q.secs[cur];
+  const bottom = Math.min(...c.prof.map(p => p.g), ...c.rects.map(r => r.y1), s.dfl - s.shoulder.thickness);
+  const topY = Math.max(...c.prof.map(p => Math.max(p.t, p.g)), s.dfl);
+  const x0 = c.L.offset - 2, x1 = c.R.offset + 2, y0 = bottom - 0.8, y1 = topY + 1.6;
+  const vex = view.vex;
+  const base = Math.min((W - 70) / (x1 - x0), (H - 50) / ((y1 - y0) * vex));
+  const sc = base * view.zoom, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
+  const X = x => W / 2 + 25 + (x - cxw) * sc + view.px;
+  const Y = y => H / 2 - 10 - (y - cyw) * sc * vex + view.py;
+  view._inv = { X, Y, sc, vex, cxw, cyw, W, H };
+  const P = pts => pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
 
-  <script>
-    // -------------------------------------------------------------------------
-    // DATA STRUCTURE & STATE
-    // -------------------------------------------------------------------------
-    const MATERIAL_TYPES = {
-      concrete: {
-        name: 'ผิวทางคอนกรีต (คสล.)',
-        color: '#94a3b8',
-        threeColor: 0x94a3b8,
-        hatch: 'url(#patConcrete)',
-        defaultShrinkage: 1.05
-      },
-      sand: {
-        name: 'ทรายหยาบรองใต้แผ่น',
-        color: '#f59e0b',
-        threeColor: 0xd97706,
-        hatch: 'url(#patSand)',
-        defaultShrinkage: 1.20
-      },
-      crushedRock: {
-        name: 'หินคลุกพื้นทาง (Crushed Rock)',
-        color: '#64748b',
-        threeColor: 0x64748b,
-        hatch: 'url(#patCrushedRock)',
-        defaultShrinkage: 1.25
-      },
-      laterite: {
-        name: 'ลูกรังรองพื้นทาง (Laterite Subbase)',
-        color: '#ea580c',
-        threeColor: 0xc2410c,
-        hatch: 'url(#patLaterite)',
-        defaultShrinkage: 1.30
-      }
-    };
+  // grid
+  const wx0 = cxw + (0 - W / 2 - 25 - view.px) / sc, wx1 = cxw + (W - W / 2 - 25 - view.px) / sc;
+  const wy1 = cyw + (H / 2 - 10 + view.py) / (sc * vex), wy0 = cyw + (H / 2 - 10 + view.py - H) / (sc * vex);
+  const gx = niceStep(wx1 - wx0, W < 520 ? 5 : 10), gy = niceStep(wy1 - wy0, 6);
+  const gGrid = el('g', {}, G);
+  for (let x = Math.ceil(wx0 / gx) * gx; x <= wx1; x += gx) {
+    el('line', { x1: X(x), y1: 0, x2: X(x), y2: H - 18, class: 'sv-grid' }, gGrid);
+    el('text', { x: X(x), y: H - 5, 'text-anchor': 'middle', class: 'sv-gtx' }, gGrid, +x.toFixed(2));
+  }
+  for (let y = Math.ceil(wy0 / gy) * gy; y <= wy1; y += gy) {
+    el('line', { x1: 52, y1: Y(y), x2: W, y2: Y(y), class: 'sv-grid' }, gGrid);
+    el('text', { x: 48, y: Y(y) + 4, 'text-anchor': 'end', class: 'sv-gtx' }, gGrid, y.toFixed(gy < 1 ? (gy < 0.1 ? 2 : 1) : 0));
+  }
 
-    // Stations Array
-    let stations = [
-      { id: 'st_0', name: '0+000', chainage: 0, egl: 100.00, dfl: 102.50 },
-      { id: 'st_1', name: '0+025', chainage: 25, egl: 101.20, dfl: 102.60 },
-      { id: 'st_2', name: '0+050', chainage: 50, egl: 103.80, dfl: 102.70 },
-      { id: 'st_3', name: '0+075', chainage: 75, egl: 104.50, dfl: 102.80 },
-      { id: 'st_4', name: '0+100', chainage: 100, egl: 101.50, dfl: 102.90 }
-    ];
-
-    // Layers Array
-    let pavementLayers = [
-      { id: 'lay_1', type: 'concrete', name: 'ผิวทาง คสล. 20 ซม.', thickness: 0.20, shrinkage: 1.05, enabled: true },
-      { id: 'lay_2', type: 'sand', name: 'ทรายหยาบ 5 ซม.', thickness: 0.05, shrinkage: 1.20, enabled: true },
-      { id: 'lay_3', type: 'crushedRock', name: 'หินคลุกพื้นทาง 15 ซม.', thickness: 0.15, shrinkage: 1.25, enabled: true },
-      { id: 'lay_4', type: 'laterite', name: 'ลูกรังรองพื้นทาง 20 ซม.', thickness: 0.20, shrinkage: 1.30, enabled: true }
-    ];
-
-    let selectedStationIndex = 0;
-    let activeVisualTab = '2d';
-
-    // 2D Canvas Transform
-    let svg2dState = {
-      zoom: 1,
-      panX: 0,
-      panY: 0,
-      isPanning: false,
-      startX: 0,
-      startY: 0
-    };
-
-    // 3D Scene globals
-    let scene3D, camera3D, renderer3D, controls3D;
-    let corridor3DGroup;
-    let is3DExploded = false;
-    let is3DWireframe = false;
-
-    function loadSampleProject(key) {
-      if (key === 'cut_fill_mountain') {
-        document.getElementById('globalWidth').value = '9.00';
-        document.getElementById('globalFillSlope').value = '1.50';
-        document.getElementById('globalCutSlope').value = '1.00';
-        stations = [
-          { id: 'st_0', name: '0+000', chainage: 0, egl: 100.00, dfl: 102.50 },
-          { id: 'st_1', name: '0+025', chainage: 25, egl: 101.80, dfl: 102.65 },
-          { id: 'st_2', name: '0+050', chainage: 50, egl: 104.50, dfl: 102.80 },
-          { id: 'st_3', name: '0+075', chainage: 75, egl: 105.20, dfl: 102.95 },
-          { id: 'st_4', name: '0+100', chainage: 100, egl: 101.20, dfl: 103.10 }
-        ];
-      } else if (key === 'high_embankment') {
-        document.getElementById('globalWidth').value = '10.00';
-        document.getElementById('globalFillSlope').value = '1.75';
-        document.getElementById('globalCutSlope').value = '1.00';
-        stations = [
-          { id: 'st_0', name: '0+000', chainage: 0, egl: 50.00, dfl: 53.00 },
-          { id: 'st_1', name: '0+030', chainage: 30, egl: 50.20, dfl: 53.50 },
-          { id: 'st_2', name: '0+060', chainage: 60, egl: 50.50, dfl: 54.00 },
-          { id: 'st_3', name: '0+090', chainage: 90, egl: 50.80, dfl: 53.50 },
-          { id: 'st_4', name: '0+120', chainage: 120, egl: 51.00, dfl: 53.00 }
-        ];
-      } else if (key === 'deep_cut') {
-        document.getElementById('globalWidth').value = '8.00';
-        document.getElementById('globalFillSlope').value = '1.50';
-        document.getElementById('globalCutSlope').value = '0.75';
-        stations = [
-          { id: 'st_0', name: '0+000', chainage: 0, egl: 120.00, dfl: 118.00 },
-          { id: 'st_1', name: '0+025', chainage: 25, egl: 122.50, dfl: 118.20 },
-          { id: 'st_2', name: '0+050', chainage: 50, egl: 124.00, dfl: 118.40 },
-          { id: 'st_3', name: '0+075', chainage: 75, egl: 121.80, dfl: 118.60 }
-        ];
-      }
-      selectedStationIndex = 0;
-      renderStationTable();
-      recalculateAll();
+  // fill / cut regions from profile
+  let run = [], sign = 0;
+  const flush = () => {
+    if (run.length > 1 && sign) {
+      const poly = run.map(p => [p.x, p.t]).concat(run.slice().reverse().map(p => [p.x, p.g]));
+      el('polygon', { points: P(poly), fill: sign > 0 ? 'url(#pFill)' : 'url(#pCut)', stroke: sign > 0 ? '#d97706' : '#e11d48', 'stroke-width': 1 }, G);
     }
+  };
+  c.prof.forEach(p => {
+    const d = p.t - p.g, sg = Math.abs(d) < 1e-9 ? 0 : Math.sign(d);
+    if (sg === 0) { run.push(p); flush(); run = [p]; sign = 0; return; }
+    if (sign === 0) sign = sg;
+    if (sg !== sign) { flush(); run = [run[run.length - 1]]; sign = sg; }
+    run.push(p);
+  });
+  flush();
 
-    function addNewStation() {
-      const count = stations.length;
-      const last = stations[count - 1] || { chainage: 0, egl: 100, dfl: 102 };
-      const nextChainage = last.chainage + 25;
-      const km = Math.floor(nextChainage / 1000);
-      const m = nextChainage % 1000;
-      const name = `${km}+${m.toString().padStart(3, '0')}`;
+  // shoulders & pavement layers
+  const strokeL = 'rgba(15,23,42,.75)';
+  c.shRects.forEach(r => el('polygon', { points: P([[r.x1, r.y2], [r.x2, r.y2], [r.x2, r.y1], [r.x1, r.y1]]), fill: `url(#${c.mat.pat})`, stroke: strokeL, 'stroke-width': 1 }, G));
+  c.rects.forEach(r => {
+    const poly = el('polygon', { points: P([[r.x1, r.y2], [r.x2, r.y2], [r.x2, r.y1], [r.x1, r.y1]]), fill: `url(#${PAVE[r.type].pat})`, stroke: strokeL, 'stroke-width': 1 }, G);
+    el('title', {}, poly, `${r.layer.name} · กว้าง ${f2(r.layer.width)} ม. หนา ${f2(r.layer.thickness)} ม.`);
+  });
 
-      stations.push({
-        id: 'st_' + Date.now(),
-        name: name,
-        chainage: nextChainage,
-        egl: last.egl,
-        dfl: last.dfl
-      });
-      renderStationTable();
-      recalculateAll();
+  // design template line
+  el('polyline', { points: P([[c.L.offset, c.L.elev], [c.xL, s.dfl], [c.xR, s.dfl], [c.R.offset, c.R.elev]]), class: 'sv-tpl' }, G);
+
+  // EGL
+  el('polyline', { points: P(s.terrain.map(p => [p.offset, p.elev])), class: 'sv-egl' }, G);
+  const showLbl = s.terrain.length <= 16 && sc > 6;
+  s.terrain.forEach(p => {
+    const cc = el('circle', { cx: X(p.offset), cy: Y(p.elev), r: 3.5, class: 'sv-eglp' }, G);
+    el('title', {}, cc, `offset ${f2(p.offset)} ม. · EGL ${f2(p.elev, 3)} ม.`);
+    if (showLbl) el('text', { x: X(p.offset), y: Y(p.elev) + 15, 'text-anchor': 'middle', class: 'sv-eglt sv-lbl' }, G, p.elev.toFixed(2));
+  });
+
+  // centreline + DFL tag
+  el('line', { x1: X(0), y1: Y(s.dfl) - 40, x2: X(0), y2: Y(Math.min(c.cl, s.dfl) - 0.6), class: 'sv-cl' }, G);
+  el('text', { x: X(0), y: Y(s.dfl) - 46, 'text-anchor': 'middle', class: 'sv-lbl sv-ink' }, G, `CL · DFL ${s.dfl.toFixed(3)}`);
+
+  // dimensions
+  const dimY = Y(s.dfl) - 18;
+  const dim = (xa, xb, txt, cls, color) => {
+    if (Math.abs(X(xb) - X(xa)) < 8) return;
+    el('line', { x1: X(xa), y1: dimY, x2: X(xb), y2: dimY, stroke: color, class: 'sv-dim', 'marker-start': 'url(#mA)', 'marker-end': 'url(#mA)' }, G);
+    if (Math.abs(X(xb) - X(xa)) > txt.length * 6.2) el('text', { x: (X(xa) + X(xb)) / 2, y: dimY - 5, 'text-anchor': 'middle', class: 'sv-lbl ' + cls }, G, txt);
+  };
+  const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#38bdf8';
+  const fillC = getComputedStyle(document.documentElement).getPropertyValue('--fill').trim() || '#f59e0b';
+  dim(-c.hwC, c.hwC, `ผิวจราจร ${f2(s.carriagewayWidth)} ม.`, 'sv-acc', acc);
+  if (s.shoulder.widthLeft > 0) dim(c.xL, -c.hwC, f2(s.shoulder.widthLeft), 'sv-fill', fillC);
+  if (s.shoulder.widthRight > 0) dim(c.hwC, c.xR, f2(s.shoulder.widthRight), 'sv-fill', fillC);
+
+  // catch points + slope labels
+  [[c.L, c.xL, -1], [c.R, c.xR, 1]].forEach(([cp, xh, sg]) => {
+    const color = cp.isCut ? 'var(--cut)' : 'var(--fill)';
+    el('circle', { cx: X(cp.offset), cy: Y(cp.elev), r: 4.5, class: 'sv-catch', style: `stroke:${color}` }, G);
+    el('text', { x: X(cp.offset), y: Y(cp.elev) + (cp.isCut ? -10 : 18), 'text-anchor': sg < 0 ? 'end' : 'start', class: 'sv-lbl sv-mute' }, G, `${f2(cp.offset)} ม.`);
+    if (Math.abs(cp.offset - xh) > 0.05) {
+      const mx = (cp.offset + xh) / 2, my = (cp.elev + s.dfl) / 2;
+      el('text', { x: X(mx) + sg * 8, y: Y(my) - 8, 'text-anchor': sg < 0 ? 'end' : 'start', class: 'sv-lbl ' + (cp.isCut ? 'sv-cut' : 'sv-fill') }, G,
+        `${cp.isCut ? 'ตัด' : 'ถม'} 1:${+cp.slope.toFixed(2)}`);
     }
+  });
+}
 
-    function removeStation(index, event) {
-      if (event) event.stopPropagation();
-      if (stations.length <= 2) {
-        alert('จำเป็นต้องมีสถานีอย่างน้อย 2 สถานีเพื่อคำนวณช่วงทาง');
-        return;
-      }
-      stations.splice(index, 1);
-      if (selectedStationIndex >= stations.length) {
-        selectedStationIndex = stations.length - 1;
-      }
-      renderStationTable();
-      recalculateAll();
+// ===========================================================================
+// 9. 3D CORRIDOR (Three.js)
+// ===========================================================================
+const T3 = { ok: false, wire: false, terr: true };
+function init3D() {
+  if (T3.ok) return true;
+  if (!window.THREE || !THREE.OrbitControls) {
+    $('threeInfo').textContent = 'โหลดไลบรารี 3D ไม่สำเร็จ (ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต)'; return false;
+  }
+  const box = $('three');
+  T3.scene = new THREE.Scene();
+  T3.cam = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
+  T3.ren = new THREE.WebGLRenderer({ antialias: true });
+  T3.ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  box.appendChild(T3.ren.domElement);
+  T3.ctl = new THREE.OrbitControls(T3.cam, T3.ren.domElement);
+  T3.ctl.enableDamping = true; T3.ctl.dampingFactor = 0.08;
+  T3.scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.85));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(40, 80, 30); T3.scene.add(dl);
+  T3.grp = new THREE.Group(); T3.scene.add(T3.grp);
+  T3.ok = true;
+  const ro3 = new ResizeObserver(resize3D); ro3.observe(box);
+  resize3D();
+  (function loop() { requestAnimationFrame(loop); if (!$('fig3d').hidden) { T3.ctl.update(); T3.ren.render(T3.scene, T3.cam); } })();
+  return true;
+}
+function resize3D() {
+  const box = $('three'); if (!T3.ok || !box.clientWidth) return;
+  T3.cam.aspect = box.clientWidth / box.clientHeight; T3.cam.updateProjectionMatrix();
+  T3.ren.setSize(box.clientWidth, box.clientHeight);
+}
+function disposeGroup(g) {
+  while (g.children.length) { const o = g.children.pop(); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
+}
+function strip(a, b, color, opts = {}) {
+  // a, b: arrays of [x,y,z] of equal length (two rows) -> triangle strip mesh
+  const pos = [];
+  for (let i = 0; i < a.length - 1; i++) {
+    pos.push(...a[i], ...b[i], ...b[i + 1], ...a[i], ...b[i + 1], ...a[i + 1]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, wireframe: T3.wire, roughness: 0.9, metalness: 0,
+    transparent: !!opts.opacity, opacity: opts.opacity || 1, depthWrite: !opts.opacity, flatShading: true });
+  const mesh = new THREE.Mesh(g, m); T3.grp.add(mesh); return mesh;
+}
+function build3D() {
+  if (!T3.ok || !Q) return;
+  disposeGroup(T3.grp);
+  const S = state.stations, ch0 = S[0].chainage, base = Math.min(...S.map(s => s.dfl));
+  T3.base = base; T3.ch0 = ch0;
+  const z = s => -(s.chainage - ch0), yy = v => v - base;
+  const bg = getComputedStyle(document.body).backgroundColor;
+  T3.scene.background = new THREE.Color(bg.startsWith('rgb') ? bg : '#0a0f16');
+  for (let i = 0; i < S.length - 1; i++) {
+    const s1 = S[i], s2 = S[i + 1], c1 = Q.secs[i], c2 = Q.secs[i + 1], z1 = z(s1), z2 = z(s2);
+    const row = (s, c, zz, e) => ({
+      L: [c.L.offset, yy(c.L.elev), zz], sL: [c.xL, yy(s.dfl) + e, zz], cL: [-c.hwC, yy(s.dfl) + e, zz],
+      cR: [c.hwC, yy(s.dfl) + e, zz], sR: [c.xR, yy(s.dfl) + e, zz], R: [c.R.offset, yy(c.R.elev), zz] });
+    const a = row(s1, c1, z1, 0.02), b = row(s2, c2, z2, 0.02);
+    strip([a.cL, a.cR], [b.cL, b.cR], PAVE[(s1.pavementLayers.find(l => l.enabled) || { type: 'concrete' }).type].c);
+    strip([a.sL, a.cL], [b.sL, b.cL], c1.mat.c);
+    strip([a.cR, a.sR], [b.cR, b.sR], c1.mat.c);
+    strip([a.L, a.sL], [b.L, b.sL], c1.L.isCut ? 0xe11d48 : 0xd97706);
+    strip([a.sR, a.R], [b.sR, b.R], c1.R.isCut ? 0xe11d48 : 0xd97706);
+  }
+  // ground surface resampled on a common offset grid
+  if (T3.terr) {
+    const lo = Math.min(...Q.secs.map(c => c.L.offset), ...S.map(s => s.terrain[0].offset)) - 4;
+    const hi = Math.max(...Q.secs.map(c => c.R.offset), ...S.map(s => s.terrain[s.terrain.length - 1].offset)) + 4;
+    const n = Math.min(80, Math.max(12, Math.round((hi - lo) / 1)));
+    const xsamp = Array.from({ length: n + 1 }, (_, k) => lo + (hi - lo) * k / n);
+    for (let i = 0; i < S.length - 1; i++) {
+      const r = (s) => xsamp.map(x => [x, yy(eglAt(s.terrain, x)) - 0.03, z(s)]);
+      strip(r(S[i]), r(S[i + 1]), 0x10b981, { opacity: 0.35 });
     }
-
-    function updateStationField(index, field, value) {
-      stations[index][field] = value;
-      if (field === 'chainage') {
-        stations.sort((a, b) => a.chainage - b.chainage);
-      }
-      recalculateAll();
-    }
-
-    function selectStation(index) {
-      selectedStationIndex = index;
-      renderStationTable();
-      render2DCrossSection();
-    }
-
-    function renderStationTable() {
-      const tbody = document.getElementById('stationTableBody');
-      tbody.innerHTML = stations.map((st, i) => {
-        const isSelected = i === selectedStationIndex;
-        const diff = st.dfl - st.egl;
-        const isCut = diff < -0.01;
-        const isFill = diff > 0.01;
-        const statusBadge = isCut 
-          ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-950 text-rose-300 border border-rose-800">Cut (${Math.abs(diff).toFixed(2)}m)</span>`
-          : isFill
-          ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-sky-950 text-sky-300 border border-sky-800">Fill (${diff.toFixed(2)}m)</span>`
-          : `<span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">Grade</span>`;
-
-        return `
-          <tr class="cursor-pointer transition ${isSelected ? 'bg-sky-950/40 border-l-4 border-sky-500 text-white font-semibold' : 'hover:bg-slate-800/40'}" onclick="selectStation(${i})">
-            <td class="py-2 px-2.5">
-              <input type="text" value="${st.name}" onclick="event.stopPropagation()" onchange="updateStationField(${i}, 'name', this.value)" class="bg-transparent text-xs w-16 border-b border-transparent hover:border-slate-600 focus:border-sky-500 outline-none">
-            </td>
-            <td class="py-2 px-2 text-right">
-              <input type="number" value="${st.chainage}" onclick="event.stopPropagation()" onchange="updateStationField(${i}, 'chainage', parseFloat(this.value)||0)" class="bg-transparent text-xs w-14 text-right border-b border-transparent hover:border-slate-600 focus:border-sky-500 outline-none">
-            </td>
-            <td class="py-2 px-2 text-right">
-              <input type="number" value="${st.egl.toFixed(2)}" step="0.1" onclick="event.stopPropagation()" onchange="updateStationField(${i}, 'egl', parseFloat(this.value)||0)" class="bg-transparent text-xs w-14 text-right border-b border-transparent hover:border-slate-600 focus:border-sky-500 outline-none text-amber-300">
-            </td>
-            <td class="py-2 px-2 text-right">
-              <input type="number" value="${st.dfl.toFixed(2)}" step="0.1" onclick="event.stopPropagation()" onchange="updateStationField(${i}, 'dfl', parseFloat(this.value)||0)" class="bg-transparent text-xs w-14 text-right border-b border-transparent hover:border-slate-600 focus:border-sky-500 outline-none text-sky-300">
-            </td>
-            <td class="py-2 px-2 text-center">${statusBadge}</td>
-            <td class="py-2 px-2 text-center">
-              <button type="button" onclick="removeStation(${i}, event)" class="text-slate-500 hover:text-rose-400 p-1">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      const activeSt = stations[selectedStationIndex] || stations[0];
-      if (activeSt) {
-        document.getElementById('activeSectionBadge').textContent = `Sta. ${activeSt.name}`;
-      }
-    }
-
-    function renderLayersListUI() {
-      const container = document.getElementById('layersContainer');
-      container.innerHTML = pavementLayers.map((layer, index) => {
-        const mat = MATERIAL_TYPES[layer.type] || MATERIAL_TYPES.concrete;
-        return `
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 transition">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold font-mono bg-slate-800 text-slate-300">
-                  ${index + 1}
-                </span>
-                <input type="text" value="${layer.name}" onchange="updatePavementField('${layer.id}', 'name', this.value)" class="bg-transparent text-xs font-semibold text-white outline-none w-44">
-              </div>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="togglePavementLayer('${layer.id}')" class="text-[10px] px-1.5 py-0.5 rounded ${layer.enabled ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-900 text-slate-500 border border-slate-800'}">
-                  ${layer.enabled ? 'เปิด' : 'ปิด'}
-                </button>
-                <button type="button" onclick="removePavementLayer('${layer.id}')" class="p-1 text-slate-500 hover:text-rose-400">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <span class="text-[9px] text-slate-400 block">วัสดุ</span>
-                <select onchange="updatePavementType('${layer.id}', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white outline-none">
-                  ${Object.keys(MATERIAL_TYPES).map(k => `
-                    <option value="${k}" ${layer.type === k ? 'selected' : ''}>${MATERIAL_TYPES[k].name}</option>
-                  `).join('')}
-                </select>
-              </div>
-              <div>
-                <span class="text-[9px] text-slate-400 block">หนา (ม.)</span>
-                <input type="number" value="${layer.thickness}" step="0.01" min="0.01" onchange="updatePavementField('${layer.id}', 'thickness', parseFloat(this.value)||0.05)" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white font-mono outline-none">
-              </div>
-              <div>
-                <span class="text-[9px] text-slate-400 block">ยุบตัว</span>
-                <input type="number" value="${layer.shrinkage}" step="0.05" min="1.0" onchange="updatePavementField('${layer.id}', 'shrinkage', parseFloat(this.value)||1.0)" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-amber-300 font-mono outline-none">
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function addNewPavementLayer() {
-      const id = 'lay_' + Date.now();
-      pavementLayers.push({
-        id: id,
-        type: 'crushedRock',
-        name: 'ชั้นเสริมหินคลุก/ลูกรัง ' + (pavementLayers.length + 1),
-        thickness: 0.15,
-        shrinkage: 1.25,
-        enabled: true
-      });
-      renderLayersListUI();
-      recalculateAll();
-    }
-
-    function removePavementLayer(id) {
-      pavementLayers = pavementLayers.filter(l => l.id !== id);
-      renderLayersListUI();
-      recalculateAll();
-    }
-
-    function togglePavementLayer(id) {
-      const l = pavementLayers.find(x => x.id === id);
-      if (l) {
-        l.enabled = !l.enabled;
-        renderLayersListUI();
-        recalculateAll();
-      }
-    }
-
-    function updatePavementField(id, field, value) {
-      const l = pavementLayers.find(x => x.id === id);
-      if (l) {
-        l[field] = value;
-        recalculateAll();
-      }
-    }
-
-    function updatePavementType(id, type) {
-      const l = pavementLayers.find(x => x.id === id);
-      if (l && MATERIAL_TYPES[type]) {
-        l.type = type;
-        l.shrinkage = MATERIAL_TYPES[type].defaultShrinkage;
-        renderLayersListUI();
-        recalculateAll();
-      }
-    }
-
-    /**
-     * Calculates single cross section geometric properties:
-     * - In Fill condition (DFL >= EGL):
-     *     Height h = DFL - EGL
-     *     Total trapezoid area = (W + s_fill * h) * h
-     *     Pavement layers occupy top width W
-     *     Base earth fill area = Total - Sum(pavement layers)
-     * - In Cut condition (DFL < EGL):
-     *     Depth d = EGL - DFL
-     *     Road formation is excavated below EGL by (d + totalPavementThickness)
-     *     Side cut slopes rise at 1:s_cut from bottom of road formation up to EGL
-     *     Box Cut area = (W + s_cut * (d + t_pave)) * (d + t_pave)
-     */
-    function computeStationGeometry(st, W, sFill, sCut, activeLayers, totalPaveThick) {
-      const diff = st.dfl - st.egl;
-      const isFill = diff >= 0;
-      const absDiff = Math.abs(diff);
-
-      let fillArea = 0;
-      let cutArea = 0;
-      let baseWidth = W;
-
-      if (isFill) {
-        const h = absDiff;
-        const totalTrapezoid = (W + (sFill * h)) * h;
-        // Pavement layer deduction from embankment fill
-        const paveAreaSum = activeLayers.reduce((sum, l) => sum + (W * l.thickness), 0);
-        fillArea = Math.max(0, totalTrapezoid - paveAreaSum);
-        cutArea = 0;
-        baseWidth = W + 2 * sFill * h;
-      } else {
-        // Cut condition: The roadbed must be cut below ground to accommodate pavement
-        const totalCutDepth = absDiff + totalPaveThick;
-        cutArea = (W + (sCut * totalCutDepth)) * totalCutDepth;
-        fillArea = 0;
-        baseWidth = W + 2 * sCut * totalCutDepth;
-      }
-
-      return {
-        ...st,
-        diff,
-        isFill,
-        fillArea,
-        cutArea,
-        baseWidth,
-        totalPaveThick
-      };
-    }
-
-    function calculateAllQuantities() {
-      const W = Math.max(2.0, parseFloat(document.getElementById('globalWidth').value) || 9.0);
-      const sFill = Math.max(0.2, parseFloat(document.getElementById('globalFillSlope').value) || 1.5);
-      const sCut = Math.max(0.2, parseFloat(document.getElementById('globalCutSlope').value) || 1.0);
-      const shrinkFill = Math.max(1.0, parseFloat(document.getElementById('shrinkageFill').value) || 1.25);
-      const swellCut = Math.max(1.0, parseFloat(document.getElementById('swellCut').value) || 1.20);
-      const truckCap = Math.max(1.0, parseFloat(document.getElementById('truckCapacity').value) || 10.0);
-
-      const activeLayers = pavementLayers.filter(l => l.enabled);
-      const totalPaveThick = activeLayers.reduce((s, l) => s + l.thickness, 0);
-
-      // Station geometries
-      const stGeoms = stations.map(st => computeStationGeometry(st, W, sFill, sCut, activeLayers, totalPaveThick));
-
-      // Intervals (Average End Area)
-      const intervals = [];
-      let totalCutCompacted = 0;
-      let totalFillCompacted = 0;
-
-      for (let i = 0; i < stGeoms.length - 1; i++) {
-        const st1 = stGeoms[i];
-        const st2 = stGeoms[i + 1];
-        const length = Math.max(0, st2.chainage - st1.chainage);
-
-        const avgCutArea = (st1.cutArea + st2.cutArea) / 2.0;
-        const avgFillArea = (st1.fillArea + st2.fillArea) / 2.0;
-
-        const cutVol = avgCutArea * length;
-        const fillVol = avgFillArea * length;
-        const fillLoose = fillVol * shrinkFill;
-        const trucks = Math.ceil(fillLoose / truckCap);
-
-        totalCutCompacted += cutVol;
-        totalFillCompacted += fillVol;
-
-        intervals.push({
-          fromSta: st1.name,
-          toSta: st2.name,
-          length,
-          avgCutArea,
-          cutVol,
-          avgFillArea,
-          fillVol,
-          fillLoose,
-          trucks
-        });
-      }
-
-      // Total Corridor Pavement Quantities
-      const totalLength = stGeoms.length > 1 ? (stGeoms[stGeoms.length - 1].chainage - stGeoms[0].chainage) : 0;
-      const pavementSummary = activeLayers.map(layer => {
-        const volCompacted = W * layer.thickness * totalLength;
-        const volLoose = volCompacted * layer.shrinkage;
-        return {
-          ...layer,
-          volCompacted,
-          volLoose,
-          trucks: Math.ceil(volLoose / truckCap)
-        };
-      });
-
-      const totalFillLoose = totalFillCompacted * shrinkFill;
-      const totalTrucks = Math.ceil(totalFillLoose / truckCap);
-
-      return {
-        W,
-        sFill,
-        sCut,
-        shrinkFill,
-        swellCut,
-        truckCap,
-        activeLayers,
-        totalPaveThick,
-        stGeoms,
-        intervals,
-        totalCutCompacted,
-        totalFillCompacted,
-        totalFillLoose,
-        totalTrucks,
-        totalLength,
-        pavementSummary
-      };
-    }
-
-    function recalculateAll() {
-      const q = calculateAllQuantities();
-
-      // Update Top Metrics
-      document.getElementById('metricTotalCutCompacted').textContent = q.totalCutCompacted.toFixed(2);
-      document.getElementById('metricTotalFillCompacted').textContent = q.totalFillCompacted.toFixed(2);
-      document.getElementById('metricTotalFillLoose').textContent = q.totalFillLoose.toFixed(2);
-      document.getElementById('metricTotalTrucks').textContent = q.totalTrucks.toLocaleString();
-
-      // Populate BOQ Table
-      const tbody = document.getElementById('earthworkTableBody');
-      tbody.innerHTML = q.intervals.map(row => {
-        return `
-          <tr class="hover:bg-slate-800/40 transition">
-            <td class="py-2 px-3 font-semibold text-white">Sta. ${row.fromSta} &rarr; ${row.toSta}</td>
-            <td class="py-2 px-2 text-right">${row.length.toFixed(1)}</td>
-            <td class="py-2 px-2 text-right text-rose-300 font-mono">${row.avgCutArea.toFixed(2)}</td>
-            <td class="py-2 px-2 text-right text-rose-400 font-mono font-bold">${row.cutVol.toFixed(2)}</td>
-            <td class="py-2 px-2 text-right text-sky-300 font-mono">${row.avgFillArea.toFixed(2)}</td>
-            <td class="py-2 px-2 text-right text-sky-400 font-mono font-bold">${row.fillVol.toFixed(2)}</td>
-            <td class="py-2 px-2 text-right text-amber-300 font-mono font-bold">${row.fillLoose.toFixed(2)}</td>
-            <td class="py-2 px-3 text-right text-emerald-300 font-mono font-semibold">${row.trucks.toLocaleString()}</td>
-          </tr>
-        `;
-      }).join('');
-
-      document.getElementById('tfootCutTotal').textContent = q.totalCutCompacted.toFixed(2) + ' m³';
-      document.getElementById('tfootFillTotal').textContent = q.totalFillCompacted.toFixed(2) + ' m³';
-      document.getElementById('tfootFillLooseTotal').textContent = q.totalFillLoose.toFixed(2) + ' m³';
-      document.getElementById('tfootTrucksTotal').textContent = q.totalTrucks.toLocaleString() + ' เที่ยว';
-
-      // Pavement Badges
-      const pBadges = document.getElementById('pavementSummaryBadges');
-      pBadges.innerHTML = q.pavementSummary.map(p => {
-        return `
-          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block truncate">${p.name}</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span class="text-sm font-bold text-amber-400 font-mono">${p.volCompacted.toFixed(1)}</span>
-              <span class="text-[10px] text-slate-500">m³ (แน่น)</span>
-            </div>
-            <span class="text-[10px] text-slate-400 mt-1 block">&asymp; ${p.volLoose.toFixed(1)} m³ (${p.trucks} รถ)</span>
-          </div>
-        `;
-      }).join('');
-
-      // Refresh Graphics
-      render2DCrossSection(q);
-      renderLongitudinalProfile(q);
-      update3DCorridor(q);
-    }
-
-    function render2DCrossSection(calcData) {
-      if (!calcData) calcData = calculateAllQuantities();
-      const st = calcData.stGeoms[selectedStationIndex] || calcData.stGeoms[0];
-      if (!st) return;
-
-      const svgGroup = document.getElementById('svgViewport');
-      const svg = document.getElementById('crossSectionSvg');
-      const rect = svg.getBoundingClientRect();
-      const viewW = rect.width || 700;
-      const viewH = rect.height || 420;
-
-      svgGroup.innerHTML = '';
-
-      const cx = viewW / 2;
-      const cy = viewH * 0.55;
-      const W = calcData.W;
-      const diff = st.dfl - st.egl;
-      const isFill = diff >= 0;
-      const absDiff = Math.abs(diff);
-
-      // Adaptive Scale
-      const maxSpan = Math.max(st.baseWidth, W, 14);
-      const maxHeight = Math.max(absDiff + calcData.totalPaveThick, 3.5);
-      const scale = Math.min((viewW * 0.65) / maxSpan, (viewH * 0.55) / maxHeight);
-
-      const halfW = (W / 2.0) * scale;
-      const paveThickPx = calcData.totalPaveThick * scale;
-      const eglY = cy;
-
-      // 1. Natural Ground Line (EGL)
-      const eglSpan = Math.max(halfW * 2.8, (st.baseWidth / 2) * scale + 60);
-      const groundLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      groundLine.setAttribute('x1', cx - eglSpan);
-      groundLine.setAttribute('y1', eglY);
-      groundLine.setAttribute('x2', cx + eglSpan);
-      groundLine.setAttribute('y2', eglY);
-      groundLine.setAttribute('stroke', '#64748b');
-      groundLine.setAttribute('stroke-width', '2');
-      groundLine.setAttribute('stroke-dasharray', '8 4');
-      svgGroup.appendChild(groundLine);
-
-      // EGL Label
-      const eglText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      eglText.setAttribute('x', cx - eglSpan + 10);
-      eglText.setAttribute('y', eglY - 8);
-      eglText.setAttribute('fill', '#94a3b8');
-      eglText.setAttribute('font-size', '10');
-      eglText.setAttribute('font-family', 'JetBrains Mono');
-      eglText.textContent = `ระดับดินเดิม EGL = ${st.egl.toFixed(2)} m.`;
-      svgGroup.appendChild(eglText);
-
-      // Title & Elevation Tag
-      const title = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      title.setAttribute('x', cx);
-      title.setAttribute('y', 35);
-      title.setAttribute('text-anchor', 'middle');
-      title.setAttribute('fill', '#f8fafc');
-      title.setAttribute('font-size', '14');
-      title.setAttribute('font-weight', 'bold');
-      title.setAttribute('font-family', 'Chakra Petch');
-      title.textContent = `รูปตัดขวาง STA. ${st.name} [${isFill ? 'งานคันทางดินถม (FILL)' : 'งานดินขุดตัด (CUT)'}]`;
-      svgGroup.appendChild(title);
-
-      const subtitle = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      subtitle.setAttribute('x', cx);
-      subtitle.setAttribute('y', 55);
-      subtitle.setAttribute('text-anchor', 'middle');
-      subtitle.setAttribute('fill', isFill ? '#38bdf8' : '#f87171');
-      subtitle.setAttribute('font-size', '11');
-      subtitle.setAttribute('font-family', 'JetBrains Mono');
-      subtitle.textContent = isFill
-        ? `ความสูงคันถม h = ${diff.toFixed(2)} m. | พท.ถมสุทธิ = ${st.fillArea.toFixed(2)} ตร.ม.`
-        : `ความลึกดินตัด d = ${absDiff.toFixed(2)} m. | พท.ดินขุดตัด = ${st.cutArea.toFixed(2)} ตร.ม.`;
-      svgGroup.appendChild(subtitle);
-
-      if (isFill) {
-        // ----------------- FILL EMBANKMENT SCENARIO -----------------
-        const topY = eglY - (diff * scale);
-        const baseHalfW = halfW + (calcData.sFill * diff) * scale;
-
-        // Fill Trapezoid
-        const fillPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-        fillPoly.setAttribute('points', `
-          ${cx - baseHalfW},${eglY} 
-          ${cx - halfW},${topY} 
-          ${cx + halfW},${topY} 
-          ${cx + baseHalfW},${eglY}
-        `);
-        fillPoly.setAttribute('fill', 'url(#patFill)');
-        fillPoly.setAttribute('stroke', '#0ea5e9');
-        fillPoly.setAttribute('stroke-width', '1.5');
-        fillPoly.setAttribute('opacity', '0.85');
-        svgGroup.appendChild(fillPoly);
-
-        // Draw Pavement Layers stacked from topY downwards
-        let curY = topY;
-        calcData.activeLayers.forEach(l => {
-          const lh = l.thickness * scale;
-          const layPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-          layPoly.setAttribute('points', `
-            ${cx - halfW},${curY} 
-            ${cx + halfW},${curY} 
-            ${cx + halfW},${curY + lh} 
-            ${cx - halfW},${curY + lh}
-          `);
-          const mat = MATERIAL_TYPES[l.type] || MATERIAL_TYPES.concrete;
-          layPoly.setAttribute('fill', mat.hatch);
-          layPoly.setAttribute('stroke', mat.color);
-          layPoly.setAttribute('stroke-width', '1');
-          svgGroup.appendChild(layPoly);
-          curY += lh;
-        });
-
-        // Dimensions: Road Width W
-        drawDimLine(svgGroup, cx - halfW, topY - 16, cx + halfW, topY - 16, `W = ${W.toFixed(2)} m.`, '#38bdf8');
-        // Dimensions: Height h
-        drawDimLine(svgGroup, cx + baseHalfW + 15, eglY, cx + baseHalfW + 15, topY, `h = ${diff.toFixed(2)} m.`, '#38bdf8', true);
-        // Base Width B
-        drawDimLine(svgGroup, cx - baseHalfW, eglY + 25, cx + baseHalfW, eglY + 25, `B = ${st.baseWidth.toFixed(2)} m.`, '#94a3b8');
-
-      } else {
-        // ----------------- CUT EXCAVATION SCENARIO -----------------
-        const roadbedY = eglY + (absDiff * scale) + paveThickPx;
-        const formationY = eglY + (absDiff * scale);
-        const cutDepthTotal = absDiff + calcData.totalPaveThick;
-        const topCutHalfW = halfW + (calcData.sCut * cutDepthTotal) * scale;
-
-        // Cut Trench Polygon
-        const cutPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-        cutPoly.setAttribute('points', `
-          ${cx - topCutHalfW},${eglY} 
-          ${cx - halfW},${roadbedY} 
-          ${cx + halfW},${roadbedY} 
-          ${cx + topCutHalfW},${eglY}
-        `);
-        cutPoly.setAttribute('fill', 'url(#patCut)');
-        cutPoly.setAttribute('stroke', '#ef4444');
-        cutPoly.setAttribute('stroke-width', '1.5');
-        cutPoly.setAttribute('opacity', '0.85');
-        svgGroup.appendChild(cutPoly);
-
-        // Pavement Layers in Box Cut (between formationY and roadbedY)
-        let curY = formationY;
-        calcData.activeLayers.forEach(l => {
-          const lh = l.thickness * scale;
-          const layPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-          layPoly.setAttribute('points', `
-            ${cx - halfW},${curY} 
-            ${cx + halfW},${curY} 
-            ${cx + halfW},${curY + lh} 
-            ${cx - halfW},${curY + lh}
-          `);
-          const mat = MATERIAL_TYPES[l.type] || MATERIAL_TYPES.concrete;
-          layPoly.setAttribute('fill', mat.hatch);
-          layPoly.setAttribute('stroke', mat.color);
-          layPoly.setAttribute('stroke-width', '1');
-          svgGroup.appendChild(layPoly);
-          curY += lh;
-        });
-
-        // Dimensions: Roadbed W
-        drawDimLine(svgGroup, cx - halfW, roadbedY + 20, cx + halfW, roadbedY + 20, `W = ${W.toFixed(2)} m.`, '#f87171');
-        // Dimensions: Cut Depth d
-        drawDimLine(svgGroup, cx + topCutHalfW + 15, eglY, cx + topCutHalfW + 15, roadbedY, `d = ${cutDepthTotal.toFixed(2)} m.`, '#f87171', true);
-      }
-
-      // Update Section Legend
-      updateSectionLegendBadge(calcData.activeLayers, isFill);
-      applySvgTransform();
-    }
-
-    function drawDimLine(svg, x1, y1, x2, y2, text, color, isVertical = false) {
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', x1);
-      line.setAttribute('y1', y1);
-      line.setAttribute('x2', x2);
-      line.setAttribute('y2', y2);
-      line.setAttribute('stroke', color);
-      line.setAttribute('stroke-width', '1.2');
-      line.setAttribute('marker-start', 'url(#arrow)');
-      line.setAttribute('marker-end', 'url(#arrow)');
-      svg.appendChild(line);
-
-      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      if (isVertical) {
-        t.setAttribute('x', x1 + 6);
-        t.setAttribute('y', (y1 + y2) / 2 + 4);
-      } else {
-        t.setAttribute('x', (x1 + x2) / 2);
-        t.setAttribute('y', y1 - 6);
-        t.setAttribute('text-anchor', 'middle');
-      }
-      t.setAttribute('fill', color);
-      t.setAttribute('font-size', '10');
-      t.setAttribute('font-family', 'JetBrains Mono');
-      t.setAttribute('font-weight', 'bold');
-      t.textContent = text;
-      svg.appendChild(t);
-    }
-
-    function updateSectionLegendBadge(activeLayers, isFill) {
-      const container = document.getElementById('sectionLegend');
-      const items = activeLayers.map(l => {
-        const mat = MATERIAL_TYPES[l.type] || MATERIAL_TYPES.concrete;
-        return `
-          <div class="flex items-center gap-1">
-            <span class="w-2.5 h-2.5 rounded-sm" style="background-color: ${mat.color}"></span>
-            <span class="text-slate-300 text-[10px]">${l.name}</span>
-          </div>
-        `;
-      });
-      items.push(`
-        <div class="flex items-center gap-1">
-          <span class="w-2.5 h-2.5 rounded-sm ${isFill ? 'bg-sky-500' : 'bg-rose-500'}"></span>
-          <span class="text-[10px] ${isFill ? 'text-sky-300' : 'text-rose-300'} font-bold">${isFill ? 'ดินถมคันทาง (Fill)' : 'ดินขุดตัด (Cut)'}</span>
-        </div>
-      `);
-      container.innerHTML = items.join('');
-    }
-
-    // 2D Pan & Zoom Handlers
-    function setupSvg2DInteractions() {
-      const svg = document.getElementById('crossSectionSvg');
-      svg.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.15 : 0.85;
-        zoom2D(factor);
-      }, { passive: false });
-
-      svg.addEventListener('mousedown', (e) => {
-        svg2dState.isPanning = true;
-        svg2dState.startX = e.clientX - svg2dState.panX;
-        svg2dState.startY = e.clientY - svg2dState.panY;
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (!svg2dState.isPanning) return;
-        svg2dState.panX = e.clientX - svg2dState.startX;
-        svg2dState.panY = e.clientY - svg2dState.startY;
-        applySvgTransform();
-      });
-
-      window.addEventListener('mouseup', () => {
-        svg2dState.isPanning = false;
-      });
-    }
-
-    function zoom2D(factor) {
-      svg2dState.zoom = Math.min(Math.max(0.4, svg2dState.zoom * factor), 4.5);
-      applySvgTransform();
-    }
-
-    function reset2DView() {
-      svg2dState.zoom = 1;
-      svg2dState.panX = 0;
-      svg2dState.panY = 0;
-      applySvgTransform();
-    }
-
-    function applySvgTransform() {
-      const g = document.getElementById('svgViewport');
-      if (g) {
-        g.setAttribute('transform', `translate(${svg2dState.panX}, ${svg2dState.panY}) scale(${svg2dState.zoom})`);
-      }
-    }
-
-    function renderLongitudinalProfile(calcData) {
-      if (!calcData) calcData = calculateAllQuantities();
-      const svg = document.getElementById('profileSvg');
-      const g = document.getElementById('profileViewport');
-      const rect = svg.getBoundingClientRect();
-      const W = rect.width || 700;
-      const H = rect.height || 420;
-
-      g.innerHTML = '';
-      const stList = calcData.stGeoms;
-      if (stList.length < 2) return;
-
-      const padL = 60, padR = 40, padT = 50, padB = 60;
-      const chartW = W - padL - padR;
-      const chartH = H - padT - padB;
-
-      // Range
-      const minCh = stList[0].chainage;
-      const maxCh = stList[stList.length - 1].chainage;
-      const allElevs = stList.flatMap(s => [s.egl, s.dfl]);
-      let minEl = Math.min(...allElevs) - 1.0;
-      let maxEl = Math.max(...allElevs) + 1.0;
-
-      const toX = (ch) => padL + ((ch - minCh) / (maxCh - minCh || 1)) * chartW;
-      const toY = (el) => padT + chartH - ((el - minEl) / (maxEl - minEl || 1)) * chartH;
-
-      // Grid lines
-      for (let i = 0; i <= 5; i++) {
-        const elVal = minEl + (i / 5) * (maxEl - minEl);
-        const yPos = toY(elVal);
-        const gridLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        gridLine.setAttribute('x1', padL);
-        gridLine.setAttribute('y1', yPos);
-        gridLine.setAttribute('x2', W - padR);
-        gridLine.setAttribute('y2', yPos);
-        gridLine.setAttribute('stroke', '#1e293b');
-        gridLine.setAttribute('stroke-width', '1');
-        g.appendChild(gridLine);
-
-        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        lbl.setAttribute('x', padL - 8);
-        lbl.setAttribute('y', yPos + 4);
-        lbl.setAttribute('text-anchor', 'end');
-        lbl.setAttribute('fill', '#64748b');
-        lbl.setAttribute('font-size', '10');
-        lbl.setAttribute('font-family', 'JetBrains Mono');
-        lbl.textContent = elVal.toFixed(1);
-        g.appendChild(lbl);
-      }
-
-      // Draw Cut/Fill shaded polygon between EGL and DFL
-      let fillCutPts1 = [];
-      let fillCutPts2 = [];
-      stList.forEach(s => {
-        fillCutPts1.push(`${toX(s.chainage)},${toY(s.dfl)}`);
-        fillCutPts2.unshift(`${toX(s.chainage)},${toY(s.egl)}`);
-      });
-
-      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-      poly.setAttribute('points', fillCutPts1.concat(fillCutPts2).join(' '));
-      poly.setAttribute('fill', '#0ea5e9');
-      poly.setAttribute('opacity', '0.15');
-      g.appendChild(poly);
-
-      // Lines for EGL & DFL
-      let eglPath = '';
-      let dflPath = '';
-      stList.forEach((s, idx) => {
-        const x = toX(s.chainage);
-        const yE = toY(s.egl);
-        const yD = toY(s.dfl);
-
-        eglPath += (idx === 0 ? 'M' : 'L') + `${x},${yE} `;
-        dflPath += (idx === 0 ? 'M' : 'L') + `${x},${yD} `;
-
-        // Vertical guide per station
-        const vGuide = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        vGuide.setAttribute('x1', x);
-        vGuide.setAttribute('y1', padT);
-        vGuide.setAttribute('x2', x);
-        vGuide.setAttribute('y2', H - padB);
-        vGuide.setAttribute('stroke', '#334155');
-        vGuide.setAttribute('stroke-dasharray', '3 3');
-        g.appendChild(vGuide);
-
-        // Station label bottom
-        const staLbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        staLbl.setAttribute('x', x);
-        staLbl.setAttribute('y', H - padB + 18);
-        staLbl.setAttribute('text-anchor', 'middle');
-        staLbl.setAttribute('fill', '#cbd5e1');
-        staLbl.setAttribute('font-size', '10');
-        staLbl.setAttribute('font-family', 'JetBrains Mono');
-        staLbl.textContent = s.name;
-        g.appendChild(staLbl);
-      });
-
-      // EGL Polyline (Dashed Amber)
-      const pEGL = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      pEGL.setAttribute('d', eglPath);
-      pEGL.setAttribute('fill', 'none');
-      pEGL.setAttribute('stroke', '#f59e0b');
-      pEGL.setAttribute('stroke-width', '2.5');
-      pEGL.setAttribute('stroke-dasharray', '6 3');
-      g.appendChild(pEGL);
-
-      // DFL Polyline (Solid Sky Blue)
-      const pDFL = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      pDFL.setAttribute('d', dflPath);
-      pDFL.setAttribute('fill', 'none');
-      pDFL.setAttribute('stroke', '#38bdf8');
-      pDFL.setAttribute('stroke-width', '3');
-      g.appendChild(pDFL);
-
-      // Title & Legend
-      const chartTitle = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      chartTitle.setAttribute('x', W / 2);
-      chartTitle.setAttribute('y', 25);
-      chartTitle.setAttribute('text-anchor', 'middle');
-      chartTitle.setAttribute('fill', '#f8fafc');
-      chartTitle.setAttribute('font-size', '13');
-      chartTitle.setAttribute('font-weight', 'bold');
-      chartTitle.setAttribute('font-family', 'Chakra Petch');
-      chartTitle.textContent = 'รูปตัดตามยาว Profile แนวคันทาง (Longitudinal Alignment: EGL vs DFL)';
-      g.appendChild(chartTitle);
-    }
-
-    function init3DScene() {
-      const container = document.getElementById('webglContainer');
-      if (!container) return;
-
-      const w = container.clientWidth || 700;
-      const h = container.clientHeight || 420;
-
-      scene3D = new THREE.Scene();
-      scene3D.background = new THREE.Color(0x020617);
-
-      camera3D = new THREE.PerspectiveCamera(45, w / h, 0.1, 2000);
-      camera3D.position.set(40, 35, 70);
-
-      renderer3D = new THREE.WebGLRenderer({ antialias: true });
-      renderer3D.setSize(w, h);
-      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer3D.shadowMap.enabled = true;
-
-      container.innerHTML = '';
-      container.appendChild(renderer3D.domElement);
-
-      controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
-      controls3D.enableDamping = true;
-      controls3D.dampingFactor = 0.05;
-      controls3D.target.set(0, 0, 0);
-
-      // Lights
-      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.85);
-      scene3D.add(hemiLight);
-
-      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
-      dirLight.position.set(50, 80, 40);
-      dirLight.castShadow = true;
-      scene3D.add(dirLight);
-
-      // Subtle Grid
-      const grid = new THREE.GridHelper(200, 40, 0x38bdf8, 0x1e293b);
-      grid.position.y = -0.1;
-      scene3D.add(grid);
-
-      corridor3DGroup = new THREE.Group();
-      scene3D.add(corridor3DGroup);
-
-      window.addEventListener('resize', onResize3D);
-      animate3D();
-    }
-
-    function onResize3D() {
-      const container = document.getElementById('webglContainer');
-      if (!container || !renderer3D || !camera3D) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      camera3D.aspect = w / h;
-      camera3D.updateProjectionMatrix();
-      renderer3D.setSize(w, h);
-    }
-
-    function animate3D() {
-      requestAnimationFrame(animate3D);
-      if (controls3D) controls3D.update();
-      if (renderer3D && scene3D && camera3D) {
-        renderer3D.render(scene3D, camera3D);
-      }
-    }
-
-    function reset3DCamera() {
-      if (camera3D && controls3D) {
-        camera3D.position.set(40, 35, 70);
-        controls3D.target.set(0, 0, 0);
-        controls3D.update();
-      }
-    }
-
-    function toggleExplode3D() {
-      is3DExploded = !is3DExploded;
-      const btn = document.getElementById('explode3dBtn');
-      if (is3DExploded) {
-        btn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
-        btn.classList.remove('text-amber-300', 'bg-slate-800');
-      } else {
-        btn.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
-        btn.classList.add('text-amber-300', 'bg-slate-800');
-      }
-      recalculateAll();
-    }
-
-    function toggleWireframe3D() {
-      is3DWireframe = !is3DWireframe;
-      const btn = document.getElementById('wireframe3dBtn');
-      if (is3DWireframe) {
-        btn.classList.add('bg-sky-500', 'text-slate-950', 'font-bold');
-        btn.classList.remove('text-slate-300', 'bg-slate-800');
-      } else {
-        btn.classList.remove('bg-sky-500', 'text-slate-950', 'font-bold');
-        btn.classList.add('text-slate-300', 'bg-slate-800');
-      }
-      if (corridor3DGroup) {
-        corridor3DGroup.traverse(child => {
-          if (child.isMesh && child.material) {
-            child.material.wireframe = is3DWireframe;
-          }
-        });
-      }
-    }
-
-    function create3DPrismoidMesh(ptsA, ptsB, zA, zB, colorHex, explodeY = 0) {
-      const count = ptsA.length;
-      const vertices = [];
-      const indices = [];
-
-      // Add points A
-      for (let i = 0; i < count; i++) {
-        vertices.push(ptsA[i].x, ptsA[i].y + explodeY, zA);
-      }
-      // Add points B
-      for (let i = 0; i < count; i++) {
-        vertices.push(ptsB[i].x, ptsB[i].y + explodeY, zB);
-      }
-
-      // Side quads
-      for (let i = 0; i < count; i++) {
-        const next = (i + 1) % count;
-        const a1 = i, a2 = next;
-        const b1 = i + count, b2 = next + count;
-        indices.push(a1, b1, a2);
-        indices.push(a2, b1, b2);
-      }
-
-      // End caps
-      for (let i = 1; i < count - 1; i++) {
-        indices.push(0, i + 1, i);
-        indices.push(count, count + i, count + i + 1);
-      }
-
-      const geom = new THREE.BufferGeometry();
-      geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-      geom.setIndex(indices);
-      geom.computeVertexNormals();
-
-      const mat = new THREE.MeshStandardMaterial({
-        color: colorHex,
-        roughness: 0.65,
-        metalness: 0.1,
-        wireframe: is3DWireframe,
-        side: THREE.DoubleSide
-      });
-
-      return new THREE.Mesh(geom, mat);
-    }
-
-    function update3DCorridor(calcData) {
-      if (!corridor3DGroup) return;
-
-      while (corridor3DGroup.children.length > 0) {
-        const obj = corridor3DGroup.children[0];
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) obj.material.dispose();
-        corridor3DGroup.remove(obj);
-      }
-
-      const stList = calcData.stGeoms;
-      if (stList.length < 2) return;
-
-      const halfW = calcData.W / 2.0;
-      const minChainage = stList[0].chainage;
-      const maxChainage = stList[stList.length - 1].chainage;
-      const midChainage = (minChainage + maxChainage) / 2.0;
-
-      // Base datum for 3D elevation
-      const datumEl = Math.min(...stList.map(s => Math.min(s.egl, s.dfl)));
-
-      for (let i = 0; i < stList.length - 1; i++) {
-        const sA = stList[i];
-        const sB = stList[i + 1];
-
-        const zA = -(sA.chainage - midChainage);
-        const zB = -(sB.chainage - midChainage);
-
-        // Ground/Base fill prism
-        const yEGL_A = sA.egl - datumEl;
-        const yEGL_B = sB.egl - datumEl;
-        const yDFL_A = sA.dfl - datumEl;
-        const yDFL_B = sB.dfl - datumEl;
-
-        const isFillA = sA.isFill;
-        const isFillB = sB.isFill;
-
-        // Station A Cross points
-        const baseHalfWA = sA.baseWidth / 2.0;
-        const baseHalfWB = sB.baseWidth / 2.0;
-
-        const ptsA = isFillA ? [
-          { x: -baseHalfWA, y: yEGL_A },
-          { x: -halfW, y: yDFL_A },
-          { x: halfW, y: yDFL_A },
-          { x: baseHalfWA, y: yEGL_A }
-        ] : [
-          { x: -baseHalfWA, y: yEGL_A },
-          { x: -halfW, y: yDFL_A - calcData.totalPaveThick },
-          { x: halfW, y: yDFL_A - calcData.totalPaveThick },
-          { x: baseHalfWA, y: yEGL_A }
-        ];
-
-        const ptsB = isFillB ? [
-          { x: -baseHalfWB, y: yEGL_B },
-          { x: -halfW, y: yDFL_B },
-          { x: halfW, y: yDFL_B },
-          { x: baseHalfWB, y: yEGL_B }
-        ] : [
-          { x: -baseHalfWB, y: yEGL_B },
-          { x: -halfW, y: yDFL_B - calcData.totalPaveThick },
-          { x: halfW, y: yDFL_B - calcData.totalPaveThick },
-          { x: baseHalfWB, y: yEGL_B }
-        ];
-
-        const earthColor = (isFillA || isFillB) ? 0x0284c7 : 0xdc2626;
-        const earthMesh = create3DPrismoidMesh(ptsA, ptsB, zA, zB, earthColor, 0);
-        corridor3DGroup.add(earthMesh);
-
-        // Pavement layers prism on top
-        let curTopA = isFillA ? yDFL_A : (yDFL_A - calcData.totalPaveThick);
-        let curTopB = isFillB ? yDFL_B : (yDFL_B - calcData.totalPaveThick);
-        let explodeIdx = 1;
-
-        calcData.activeLayers.forEach(l => {
-          const t = l.thickness;
-          const explodeY = is3DExploded ? explodeIdx * 1.5 : 0;
-          const mat = MATERIAL_TYPES[l.type] || MATERIAL_TYPES.concrete;
-
-          const layPtsA = [
-            { x: -halfW, y: curTopA },
-            { x: halfW, y: curTopA },
-            { x: halfW, y: curTopA + t },
-            { x: -halfW, y: curTopA + t }
-          ];
-
-          const layPtsB = [
-            { x: -halfW, y: curTopB },
-            { x: halfW, y: curTopB },
-            { x: halfW, y: curTopB + t },
-            { x: -halfW, y: curTopB + t }
-          ];
-
-          const layMesh = create3DPrismoidMesh(layPtsA, layPtsB, zA, zB, mat.threeColor, explodeY);
-          corridor3DGroup.add(layMesh);
-
-          curTopA += t;
-          curTopB += t;
-          explodeIdx++;
-        });
-      }
-    }
-
-    function switchVisualTab(tabKey) {
-      activeVisualTab = tabKey;
-      const btn2d = document.getElementById('viewTab2dBtn');
-      const btnProf = document.getElementById('viewTabProfileBtn');
-      const btn3d = document.getElementById('viewTab3dBtn');
-
-      const vp2d = document.getElementById('viewport2D');
-      const vpProf = document.getElementById('viewportProfile');
-      const vp3d = document.getElementById('viewport3D');
-
-      const ctrl2d = document.getElementById('controls2d');
-      const ctrl3d = document.getElementById('controls3d');
-
-      [btn2d, btnProf, btn3d].forEach(b => {
-        b.classList.remove('bg-sky-600', 'text-white', 'shadow');
-        b.classList.add('text-slate-400');
-      });
-      [vp2d, vpProf, vp3d, ctrl2d, ctrl3d].forEach(v => v.classList.add('hidden'));
-
-      if (tabKey === '2d') {
-        btn2d.classList.add('bg-sky-600', 'text-white', 'shadow');
-        btn2d.classList.remove('text-slate-400');
-        vp2d.classList.remove('hidden');
-        ctrl2d.classList.remove('hidden');
-        setTimeout(() => recalculateAll(), 30);
-      } else if (tabKey === 'profile') {
-        btnProf.classList.add('bg-sky-600', 'text-white', 'shadow');
-        btnProf.classList.remove('text-slate-400');
-        vpProf.classList.remove('hidden');
-        setTimeout(() => renderLongitudinalProfile(), 30);
-      } else if (tabKey === '3d') {
-        btn3d.classList.add('bg-sky-600', 'text-white', 'shadow');
-        btn3d.classList.remove('text-slate-400');
-        vp3d.classList.remove('hidden');
-        ctrl3d.classList.remove('hidden');
-        if (!renderer3D) {
-          init3DScene();
-        }
-        setTimeout(() => {
-          onResize3D();
-          recalculateAll();
-        }, 30);
-      }
-    }
-
-    // CSV Export of BOQ
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const q = calculateAllQuantities();
-      let csv = "\uFEFF"; // UTF-8 BOM
-      csv += "ช่วงสถานี (Station Interval),ระยะห่าง L (ม.),พท.ดินตัดเฉลี่ย (ตร.ม.),ปริมาตรดินตัดแน่น (ลบ.ม.),พท.ดินถมเฉลี่ย (ตร.ม.),ปริมาตรดินถมแน่น (ลบ.ม.),ปริมาตรดินถมหลวม (ลบ.ม.),เที่ยวรถ 10 ล้อ\n";
-
-      q.intervals.forEach(r => {
-        csv += `"Sta. ${r.fromSta} -> ${r.toSta}",${r.length.toFixed(2)},${r.avgCutArea.toFixed(2)},${r.cutVol.toFixed(2)},${r.avgFillArea.toFixed(2)},${r.fillVol.toFixed(2)},${r.fillLoose.toFixed(2)},${r.trucks}\n`;
-      });
-
-      csv += `"รวมทั้งสิ้น",${q.totalLength.toFixed(2)},-,${q.totalCutCompacted.toFixed(2)},-,${q.totalFillCompacted.toFixed(2)},${q.totalFillLoose.toFixed(2)},${q.totalTrucks}\n\n`;
-
-      csv += "รายการโครงสร้างชั้นทาง,ความหนา (ม.),แฟกเตอร์ยุบตัว,ปริมาตรแน่น (ลบ.ม.),ปริมาตรหลวม (ลบ.ม.),เที่ยวรถ 10 ล้อ\n";
-      q.pavementSummary.forEach(p => {
-        csv += `"${p.name}",${p.thickness.toFixed(2)},${p.shrinkage.toFixed(2)},${p.volCompacted.toFixed(2)},${p.volLoose.toFixed(2)},${p.trucks}\n`;
-      });
-
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute("download", `Highway_Earthwork_BOQ_${Date.now()}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    });
-
-    window.addEventListener('load', () => {
-      ['globalWidth', 'globalFillSlope', 'globalCutSlope', 'shrinkageFill', 'swellCut', 'truckCapacity'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', recalculateAll);
-      });
-
-      renderStationTable();
-      renderLayersListUI();
-      setupSvg2DInteractions();
-      recalculateAll();
-      init3DScene();
-    });
-  </script>
+  }
+  // highlight current section outline
+  const c = Q.secs[cur], s = st(), zz = z(s);
+  const pts = [[c.L.offset, c.L.elev], [c.xL, s.dfl], [c.xR, s.dfl], [c.R.offset, c.R.elev]].map(([x, y]) => new THREE.Vector3(x, yy(y) + 0.05, zz));
+  const lg = new THREE.BufferGeometry().setFromPoints(pts);
+  T3.grp.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+  const eg = new THREE.BufferGeometry().setFromPoints(s.terrain.map(p => new THREE.Vector3(p.offset, yy(p.elev) + 0.03, zz)));
+  T3.grp.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: 0x34d399 })));
+  if (!T3.framed) { focusAll3D(); T3.framed = true; }
+}
+function focusSta3D() {
+  if (!T3.ok) return; const s = st(), zz = -(s.chainage - T3.ch0), y = s.dfl - T3.base;
+  T3.ctl.target.set(0, y, zz); T3.cam.position.set(28, y + 16, zz + 34); T3.ctl.update();
+  $('threeInfo').innerHTML = `โฟกัส <b>${fmtSta(s.chainage)}</b> · DFL <b>${s.dfl.toFixed(3)}</b> ม.`;
+}
+function focusAll3D() {
+  if (!T3.ok) return; const S = state.stations;
+  const len = Math.max(30, Q.len), mid = -(Q.len / 2), y = S.reduce((a, s) => a + s.dfl, 0) / S.length - T3.base;
+  T3.ctl.target.set(0, y, mid); T3.cam.position.set(len * 0.7, y + len * 0.45, mid + len * 0.8); T3.ctl.update();
+  $('threeInfo').innerHTML = `ทั้งสาย <b>${f2(Q.len, 1)}</b> ม. · ระดับอ้างอิง <b>${T3.base.toFixed(2)}</b> ม. · ลากซ้ายหมุน ลากขวาเลื่อน`;
+}
+
+// ===========================================================================
+// 10. UPDATE PIPELINE
+// ===========================================================================
+let raf3 = 0;
+function update() {
+  renderOutputs(); drawSection(); save();
+  if (T3.ok && !$('fig3d').hidden) { cancelAnimationFrame(raf3); raf3 = requestAnimationFrame(build3D); } else T3.dirty = true;
+}
+function fullRender() { renderEditor(); update(); }
+function select(i) {
+  cur = Math.max(0, Math.min(state.stations.length - 1, i));
+  view.zoom = 1; view.px = 0; view.py = 0;
+  fullRender();
+  if (T3.ok && !$('fig3d').hidden) focusSta3D();
+}
+
+// ===========================================================================
+// 11. TOAST
+// ===========================================================================
+function toast(msg, withUndo) {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = `<span>${esc(msg)}</span>`;
+  if (withUndo) { const b = document.createElement('button'); b.textContent = 'เลิกทำ'; b.onclick = () => { undo(); t.remove(); }; t.appendChild(b); }
+  $('toasts').appendChild(t); setTimeout(() => t.remove(), withUndo ? 6000 : 3000);
+}
+
+// ===========================================================================
+// 12. ACTIONS
+// ===========================================================================
+const A = {
+  addSta() {
+    snapshot('เพิ่มสถานี');
+    const S = state.stations, last = S[S.length - 1], prev = S[S.length - 2];
+    const step = prev ? Math.max(1, last.chainage - prev.chainage) : 25;
+    const n = clone(last); n.id = uid('st'); n.chainage = last.chainage + step;
+    n.dfl = +(last.dfl + (prev ? (last.dfl - prev.dfl) : 0)).toFixed(3);
+    n.pavementLayers.forEach(l => l.id = uid('ly'));
+    S.push(normStation(n)); select(S.length - 1);
+    toast(`เพิ่มสถานี ${fmtSta(n.chainage)} (คัดลอกค่าจากสถานีสุดท้าย)`);
+  },
+  delSta(i = cur) {
+    if (state.stations.length <= 2) { toast('ต้องมีอย่างน้อย 2 สถานีจึงจะคำนวณปริมาตรได้'); return; }
+    const name = fmtSta(state.stations[i].chainage); snapshot('ลบสถานี ' + name);
+    state.stations.splice(i, 1); if (cur > i || cur >= state.stations.length) cur--;
+    select(cur); toast(`ลบสถานี ${name} แล้ว`, true);
+  },
+  prev() { select(cur - 1); }, next() { select(cur + 1); },
+  copySlopes() {
+    snapshot('ใช้ค่าลาดกับทุกสถานี'); const s = st();
+    state.stations.forEach(o => { o.sideSlopeFillLeft = s.sideSlopeFillLeft; o.sideSlopeFillRight = s.sideSlopeFillRight; o.sideSlopeCutLeft = s.sideSlopeCutLeft; o.sideSlopeCutRight = s.sideSlopeCutRight; });
+    update(); toast(`ใช้ค่าลาดของ ${fmtSta(s.chainage)} กับทุกสถานีแล้ว`, true);
+  },
+  copyPave() {
+    snapshot('ใช้ชั้นทางกับทุกสถานี'); const s = st();
+    state.stations.forEach(o => { if (o === s) return; o.carriagewayWidth = s.carriagewayWidth; o.pavementLayers = clone(s.pavementLayers).map(l => ({ ...l, id: uid('ly') })); });
+    update(); toast(`ใช้ผิวจราจรและชั้นทางของ ${fmtSta(s.chainage)} กับทุกสถานีแล้ว`, true);
+  },
+  copySh() {
+    snapshot('ใช้ไหล่ทางกับทุกสถานี'); const s = st();
+    state.stations.forEach(o => o.shoulder = clone(s.shoulder)); update();
+    toast(`ใช้ไหล่ทาง “${SHOULDER[s.shoulder.materialKey].name}” กับทุกสถานีแล้ว`, true);
+  },
+  shMatchTop() { const top = st().pavementLayers.find(l => l.enabled); if (!top) return toast('ไม่มีชั้นทางที่เปิดใช้');
+    st().shoulder.thickness = top.thickness; renderShoulder(); update(); },
+  addLayer() {
+    const s = st(); s.pavementLayers.push({ id: uid('ly'), type: 'selected', name: 'วัสดุคัดเลือก', width: s.carriagewayWidth + 1.5, thickness: 0.20, enabled: true });
+    renderLayers(); update();
+  },
+  addEgl() {
+    const T = st().terrain, last = T[T.length - 1];
+    T.push({ offset: +(last.offset + 4).toFixed(2), elev: last.elev }); renderTerrain(); update();
+    const ins = $('eglBody').querySelectorAll('input[data-tf=offset]'); ins[ins.length - 1]?.focus();
+  },
+  eglFromPrev() {
+    if (cur === 0) return toast('สถานีแรกไม่มีสถานีก่อนหน้า');
+    snapshot('คัดลอกดินเดิม'); const p = state.stations[cur - 1], dz = st().dfl - p.dfl;
+    st().terrain = p.terrain.map(q => ({ offset: q.offset, elev: +(q.elev + dz).toFixed(3) }));
+    renderTerrain(); update(); toast(`คัดลอกจุดดินเดิมจาก ${fmtSta(p.chainage)} (ปรับระดับตามผลต่าง DFL ${dz >= 0 ? '+' : ''}${f2(dz, 3)} ม.)`, true);
+  },
+  eglApply() {
+    const pts = $('eglPaste').value.split(/\r?\n/).map(r => r.trim().split(/[\s,;\t]+/).map(Number)).filter(a => a.length >= 2 && a.every(Number.isFinite))
+      .map(([offset, elev]) => ({ offset, elev })).sort((a, b) => a.offset - b.offset);
+    if (pts.length < 2) return toast('อ่านข้อมูลได้น้อยกว่า 2 จุด — ตรวจสอบรูปแบบ "offset, ระดับ"');
+    snapshot('วางข้อมูลดินเดิม'); st().terrain = pts; $('eglPaste').value = '';
+    renderTerrain(); update(); toast(`นำเข้า ${pts.length} จุดสำรวจแล้ว`, true);
+  },
+  zin() { zoomAt(1.25); }, zout() { zoomAt(0.8); },
+  fit() { view.zoom = 1; view.px = 0; view.py = 0; drawSection(); },
+  f3sta: focusSta3D, f3all: focusAll3D,
+  wire() { T3.wire = !T3.wire; $('wireBtn').setAttribute('aria-pressed', T3.wire); $('wireBtn').classList.toggle('on', T3.wire); build3D(); },
+  terr() { T3.terr = !T3.terr; $('terrBtn').setAttribute('aria-pressed', T3.terr); $('terrBtn').classList.toggle('on', T3.terr); build3D(); },
+  csv() { download(boqRows().map(r => r.map(csvCell).join(',')).join('\r\n'), `BOQ_${safeName()}.csv`, 'text/csv;charset=utf-8', true); },
+  csvcopy() { copyText(boqRows().map(r => r.join('\t')).join('\n'), 'คัดลอก BOQ แล้ว — วางใน Excel ได้ทันที'); },
+  json() { download(JSON.stringify({ app: 'highway-earthwork-suite', version: 2, ...state }, null, 2), `${safeName()}.json`, 'application/json'); },
+  jsonopen() { $('jsonFile').click(); },
+  print() { try { window.print(); } catch (e) { toast('พิมพ์ไม่ได้ในหน้าต่างนี้ — เปิดไฟล์ในเบราว์เซอร์โดยตรงแล้วลองใหม่'); } }
+};
+const safeName = () => state.name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'project';
+const csvCell = v => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+function boqRows() {
+  const q = computeAll(), S = state.stations, R = [];
+  R.push(['โครงการ', state.name]);
+  R.push(['ตัวคูณดินหลวม', state.swell, 'ความจุรถ (ลบ.ม./เที่ยว)', state.truck]);
+  R.push([]);
+  R.push(['ช่วงสถานี', 'ระยะ L (ม.)', 'ดินตัด (ลบ.ม.)', 'ดินถมสุทธิ (ลบ.ม.)', 'ดินถมหลวม (ลบ.ม.)', 'รถ 10 ล้อ (เที่ยว)', 'วัสดุไหล่ทาง (ลบ.ม.)']);
+  q.iv.forEach(r => R.push([`${fmtSta(r.from)} - ${fmtSta(r.to)}`, r.L.toFixed(2), r.cutV.toFixed(2), r.fillV.toFixed(2), r.loose.toFixed(2), r.trips, r.shV.toFixed(2)]));
+  R.push(['รวม', q.len.toFixed(2), q.tCut.toFixed(2), q.tFill.toFixed(2), q.tLoose.toFixed(2), q.tTrips, q.tSh.toFixed(2)]);
+  R.push([]);
+  R.push(['วัสดุ', 'ใช้ใน', 'ปริมาตรบดอัด (ลบ.ม.)', 'ตัวคูณหลวม', 'ปริมาตรหลวม (ลบ.ม.)']);
+  q.mats.forEach(m => R.push([m.name, m.where, m.vol.toFixed(2), m.loose.toFixed(2), m.looseVol.toFixed(2)]));
+  R.push([]);
+  R.push(['สถานี', 'ระยะสะสม', 'DFL', 'EGL ที่ CL', 'ถมรวม (ตร.ม.)', 'หักชั้นทาง (ตร.ม.)', 'ถมสุทธิ (ตร.ม.)', 'ตัด (ตร.ม.)', 'ตีนลาดซ้าย', 'ตีนลาดขวา']);
+  S.forEach((s, i) => { const c = q.secs[i]; R.push([fmtSta(s.chainage), s.chainage, s.dfl.toFixed(3), c.cl.toFixed(3), c.grossFill.toFixed(3), c.strAbove.toFixed(3), c.netFill.toFixed(3), c.cut.toFixed(3), c.L.offset.toFixed(2), c.R.offset.toFixed(2)]); });
+  return R;
+}
+function download(text, name, type, bom) {
+  try {
+    const blob = new Blob([(bom ? '﻿' : '') + text], { type });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(`กำลังดาวน์โหลด ${name}`);
+  } catch (e) { copyText(text, 'ดาวน์โหลดไม่ได้ในหน้าต่างนี้ — คัดลอกข้อมูลไว้ในคลิปบอร์ดแทน'); }
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (e) { toast('คัดลอกไม่สำเร็จ — เบราว์เซอร์ไม่อนุญาตให้เข้าถึงคลิปบอร์ด'); }
+}
+function loadPreset(key) {
+  snapshot('โหลดตัวอย่าง'); setState(PRESETS[key]()); cur = 0; T3.framed = false;
+  select(0); if (T3.ok) { build3D(); focusAll3D(); }
+  toast(`โหลด “${state.name}” แล้ว`, true);
+}
+
+// ===========================================================================
+// 13. EVENTS
+// ===========================================================================
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-menu]');
+  document.querySelectorAll('.menu.open').forEach(x => { if (!m || x !== m.parentElement) { x.classList.remove('open'); x.querySelector('[data-menu]').setAttribute('aria-expanded', 'false'); } });
+  if (m) { const p = m.parentElement; p.classList.toggle('open'); m.setAttribute('aria-expanded', p.classList.contains('open')); return; }
+  const pr = e.target.closest('[data-preset]'); if (pr) { pr.closest('.menu').classList.remove('open'); loadPreset(pr.dataset.preset); return; }
+  const del = e.target.closest('[data-del]'); if (del) { e.stopPropagation(); A.delSta(+del.dataset.del); return; }
+  const row = e.target.closest('[data-sel]'); if (row) { select(+row.dataset.sel); return; }
+  const act = e.target.closest('[data-act]'); if (act && A[act.dataset.act]) { act.closest('.menu')?.classList.remove('open'); A[act.dataset.act](); return; }
+  const tab = e.target.closest('[data-tab]'); if (tab) {
+    document.querySelectorAll('[data-tab]').forEach(t => t.setAttribute('aria-selected', t === tab));
+    document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('on', p.dataset.pane === tab.dataset.tab)); return;
+  }
+  const v = e.target.closest('[data-view]'); if (v) { setView(v.dataset.view); return; }
+  const la = e.target.closest('[data-la]'); if (la) {
+    const L = st().pavementLayers, i = +la.closest('[data-li]').dataset.li;
+    if (la.dataset.la === 'up' && i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
+    if (la.dataset.la === 'down' && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]];
+    if (la.dataset.la === 'toggle') L[i].enabled = !L[i].enabled;
+    if (la.dataset.la === 'del') { snapshot('ลบชั้นทาง'); const n = L[i].name; L.splice(i, 1); toast(`ลบชั้น “${n}” แล้ว`, true); }
+    renderLayers(); update(); return;
+  }
+  const td = e.target.closest('[data-tdel]'); if (td) { const T = st().terrain; if (T.length > 2) { T.splice(+td.dataset.tdel, 1); renderTerrain(); update(); } }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
+  if (typing) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { if (document.activeElement?.closest('#three')) return; e.preventDefault(); A.prev(); }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { if (document.activeElement?.closest('#three')) return; e.preventDefault(); A.next(); }
+  if (e.key === 'Enter' && document.activeElement?.dataset.sel) select(+document.activeElement.dataset.sel);
+});
+
+// Station field inputs (live while typing; normalise on change)
+const FIELD = { fDfl: 'dfl', fFL: 'sideSlopeFillLeft', fFR: 'sideSlopeFillRight', fCL: 'sideSlopeCutLeft', fCR: 'sideSlopeCutRight' };
+const LINK = { sideSlopeFillLeft: ['lnkFill', 'sideSlopeFillRight', 'fFR'], sideSlopeFillRight: ['lnkFill', 'sideSlopeFillLeft', 'fFL'],
+  sideSlopeCutLeft: ['lnkCut', 'sideSlopeCutRight', 'fCR'], sideSlopeCutRight: ['lnkCut', 'sideSlopeCutLeft', 'fCL'] };
+Object.entries(FIELD).forEach(([id, key]) => {
+  $(id).addEventListener('input', e => {
+    let v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;
+    if (key !== 'dfl') v = Math.max(0.1, v);
+    const s = st(); s[key] = v;
+    const lk = LINK[key]; if (lk && $(lk[0]).checked) { s[lk[1]] = v; $(lk[2]).value = e.target.value; }
+    update();
+  });
+  $(id).addEventListener('change', () => renderEditor());
+});
+['lnkFill', 'lnkCut'].forEach(id => $(id).addEventListener('change', e => {
+  if (!e.target.checked) return; const s = st();
+  if (id === 'lnkFill') s.sideSlopeFillRight = s.sideSlopeFillLeft; else s.sideSlopeCutRight = s.sideSlopeCutLeft;
+  renderEditor(); update();
+}));
+$('fCw').addEventListener('input', e => {
+  const v = parseFloat(e.target.value); if (!Number.isFinite(v) || v < 0) return;
+  const s = st(), d = v - s.carriagewayWidth; s.carriagewayWidth = v;
+  s.pavementLayers.forEach(l => l.width = Math.max(0, +(l.width + d).toFixed(3)));
+  renderLayers(); update();
+});
+$('fCw').addEventListener('change', () => renderEditor());
+$('fCh').addEventListener('change', e => {
+  const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return renderEditor();
+  const s = st(); s.chainage = v; state.stations.sort((a, b) => a.chainage - b.chainage);
+  cur = state.stations.indexOf(s); fullRender();
+});
+// Shoulder
+$('fShMat').innerHTML = Object.entries(SHOULDER).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+$('fShMat').addEventListener('change', e => { st().shoulder.materialKey = e.target.value; renderShoulder(); update(); });
+[['fShL', 'widthLeft'], ['fShR', 'widthRight'], ['fShT', 'thickness']].forEach(([id, k]) => {
+  $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return; st().shoulder[k] = Math.max(0, v); update(); });
+  $(id).addEventListener('change', renderShoulder);
+});
+// Layers (delegated)
+$('layerList').addEventListener('input', e => {
+  const f = e.target.dataset.lf; if (!f) return; const l = st().pavementLayers[+e.target.closest('[data-li]').dataset.li];
+  if (f === 'name') { l.name = e.target.value.slice(0, 80); save(); renderOutputs(); return; }
+  if (f === 'type') { const old = l.type; l.type = e.target.value; if (l.name === PAVE[old].name || !l.name.trim()) l.name = PAVE[l.type].name; renderLayers(); update(); return; }
+  const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return; l[f] = Math.max(0, v); updatePaveThick(); update();
+});
+// Terrain (delegated)
+$('eglBody').addEventListener('input', e => {
+  const f = e.target.dataset.tf; if (f !== 'elev') return; const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;
+  st().terrain[+e.target.closest('[data-ti]').dataset.ti].elev = v; update();
+});
+$('eglBody').addEventListener('change', e => {
+  const f = e.target.dataset.tf; if (f !== 'offset') return; const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return renderTerrain();
+  const T = st().terrain; T[+e.target.closest('[data-ti]').dataset.ti].offset = v; T.sort((a, b) => a.offset - b.offset);
+  renderTerrain(); update();
+});
+// Project fields
+$('pname').addEventListener('input', e => { state.name = e.target.value.slice(0, 120); save(); });
+$('fSwell').addEventListener('input', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 1) { state.swell = v; update(); } });
+$('fTruck').addEventListener('input', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 1) { state.truck = v; update(); } });
+['fSwell', 'fTruck'].forEach(id => $(id).addEventListener('change', () => { $('fSwell').value = state.swell; $('fTruck').value = state.truck; }));
+$('undoBtn').addEventListener('click', undo);
+$('vex').addEventListener('change', e => { view.vex = +e.target.value; view.zoom = 1; view.px = 0; view.py = 0; drawSection(); });
+$('jsonFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.stations) || d.stations.length < 2) throw new Error('ไม่มีข้อมูลสถานีอย่างน้อย 2 สถานี');
+    snapshot('เปิดไฟล์โครงการ'); setState(d); cur = 0; T3.framed = false; select(0); if (T3.ok) build3D();
+    toast(`เปิด “${state.name}” แล้ว (${state.stations.length} สถานี)`, true);
+  } catch (err) { toast('เปิดไฟล์ไม่สำเร็จ: ' + err.message); }
+});
+
+// 2D pan / zoom (pointer events: mouse, pen, touch, pinch)
+const svgEl = $('xs'), pts = new Map(); let pinch0 = 0;
+function zoomAt(f, sx, sy) {
+  const svg = svgEl, W = svg.clientWidth, H = svg.clientHeight;
+  if (sx == null) { sx = W / 2; sy = H / 2; }
+  const nz = Math.min(12, Math.max(0.3, view.zoom * f)), k = nz / view.zoom;
+  // keep the point under the cursor fixed
+  const ox = W / 2 + 25, oy = H / 2 - 10;
+  view.px = (sx - ox) - k * (sx - ox - view.px);
+  view.py = (sy - oy) - k * (sy - oy - view.py);
+  view.zoom = nz; drawSection();
+}
+svgEl.addEventListener('wheel', e => { e.preventDefault(); const r = svgEl.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+svgEl.addEventListener('pointerdown', e => { svgEl.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); svgEl.classList.add('drag');
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+svgEl.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  if (pts.size === 1) { view.px += e.clientX - p.x; view.py += e.clientY - p.y; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drawSection(); return; }
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = svgEl.getBoundingClientRect();
+  if (pinch0) { zoomAt(d / pinch0, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); } pinch0 = d;
+});
+const endPtr = e => { pts.delete(e.pointerId); if (!pts.size) svgEl.classList.remove('drag'); pinch0 = 0; };
+svgEl.addEventListener('pointerup', endPtr); svgEl.addEventListener('pointercancel', endPtr);
+svgEl.addEventListener('dblclick', () => A.fit());
+const roXs = new ResizeObserver(() => drawSection()); roXs.observe(svgEl);
+
+function setView(v) {
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  $('fig2d').hidden = v !== '2d'; $('fig3d').hidden = v !== '3d';
+  $('ctl2d').hidden = v !== '2d'; $('ctl3d').hidden = v !== '3d';
+  if (v === '3d' && init3D()) { resize3D(); build3D(); }
+  else drawSection();
+}
+// theme changes (viewer may flip data-theme)
+new MutationObserver(() => { drawSection(); if (T3.ok) build3D(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ===========================================================================
+// 14. BOOT
+// ===========================================================================
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+setState(saved && Array.isArray(saved.stations) ? saved : PRESETS.default());
+$('terrBtn').classList.add('on');
+fullRender();
+if (saved) toast('เปิดข้อมูลที่บันทึกไว้ล่าสุดในเบราว์เซอร์นี้');
+}
+</script>
 </body>
 </html>
